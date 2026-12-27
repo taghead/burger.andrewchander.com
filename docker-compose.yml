@@ -166,7 +166,7 @@ services:
 
   # ---------------- one-shot: random secrets on first start ----------------
   secrets:
-    image: busybox:1.37
+    image: busybox:1.38
     command: ["sh", "/init-secrets.sh"]
     volumes:
       - secrets:/secrets
