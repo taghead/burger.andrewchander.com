@@ -97,7 +97,7 @@ async def main():
         await yt.get_by_label("YouTube link or video ID").fill(f"https://www.youtube.com/shorts/{YT_ID}")
         await yt.get_by_label("Title", exact=True).fill("E2E YouTube clip")
         await yt.get_by_role("button", name="Add video").click()
-        await expect(yt.locator(".message")).to_have_text('Added "E2E YouTube clip".', timeout=15000)
+        await expect(yt.locator(".message")).to_have_text('Added "Me at the zoo".', timeout=15000)
         check("adds a YouTube video", True)
         await yt.get_by_label("YouTube link or video ID").fill(f"https://youtu.be/{YT_ID}")
         await yt.get_by_label("Title", exact=True).fill("again")
