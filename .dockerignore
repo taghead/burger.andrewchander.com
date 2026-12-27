@@ -1,0 +1,14 @@
+# Only what the Dockerfile copies is needed; keep secrets and junk out of the build context.
+**
+!package.json
+!package-lock.json
+!angular.json
+!tsconfig.json
+!tsconfig.app.json
+!public/**
+!src/**
+!docker/**
+src/**/*.spec.ts
+**/.env*
+**/*.pem
+**/*.key

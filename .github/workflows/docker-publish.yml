@@ -1,0 +1,189 @@
+# Tests the app, then builds a multi-arch image, smoke-tests it and publishes it
+# to GitHub Container Registry (free for public repositories):
+#   ghcr.io/<owner>/<repo>:latest     (default branch)
+#   ghcr.io/<owner>/<repo>:1.2.3      (tags like v1.2.3)
+#   ghcr.io/<owner>/<repo>:sha-abc123 (every push)
+# Third-party actions are pinned to full commit SHAs; Dependabot keeps them current.
+
+name: CI & Docker image
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+# Superseded pull-request runs are cancelled; pushes to main and tags always
+# finish, so an image publish is never cut off halfway.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install (no install scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Lint (TypeScript + templates)
+        run: npm run lint
+
+      - name: Lint (Dockerfile, shell, workflows)
+        run: |
+          python3 -m venv /tmp/lint
+          /tmp/lint/bin/pip install --quiet -r .github/lint-requirements.txt
+          /tmp/lint/bin/hadolint Dockerfile
+          shellcheck -s sh docker/entrypoint.sh
+          /tmp/lint/bin/actionlint
+
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Image name (lowercase, as GHCR requires)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build for smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: burger:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test (hardened runtime)
+        run: |
+          set -eu
+          docker run -d --name smoke -p 8080:8080 \
+            --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            burger:smoke
+          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          headers=$(curl -fsSI http://127.0.0.1:8080/)
+          echo "$headers"
+          echo "$headers" | grep -qi '^content-security-policy:.*nonce-'
+          echo "$headers" | grep -qi '^x-content-type-options: nosniff'
+          if echo "$headers" | grep -qi '^server: nginx/'; then echo 'nginx version leaked' >&2; exit 1; fi
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/)" = 405
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/.env)" = 404
+          test "$(docker exec smoke id -u)" = 101
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<app-root'
+          docker rm -f smoke
+
+          # The container must refuse to start with a service-role key.
+          b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          bad="$(b64 '{"alg":"HS256"}').$(b64 '{"role":"service_role"}').sig"
+          if docker run --rm -e SUPABASE_URL=https://x.supabase.co -e SUPABASE_ANON_KEY="$bad" burger:smoke; then
+            echo "service key was accepted" >&2; exit 1
+          fi
+          # ...and with a malformed TRUSTED_PROXIES value.
+          if docker run --rm -e TRUSTED_PROXIES='1.2.3.4;evil' burger:smoke; then
+            echo "bad TRUSTED_PROXIES was accepted" >&2; exit 1
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install axe-core for accessibility checks
+        run: npm ci --ignore-scripts
+
+      - name: Browser tests (site + accounts against a fake Supabase)
+        run: |
+          set -eu
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r e2e/requirements.txt
+          .venv/bin/playwright install --with-deps chromium
+          .venv/bin/python e2e/mock_gotrue.py &
+          b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          anon="$(b64 '{"alg":"HS256","typ":"JWT"}').$(b64 '{"role":"anon","iss":"e2e"}').e2e-signature"
+          docker run -d --name e2e -p 8080:8080 \
+            --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            -e SUPABASE_URL=http://localhost:54321 -e SUPABASE_ANON_KEY="$anon" \
+            burger:smoke
+          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          .venv/bin/python e2e/test_site.py
+          .venv/bin/python e2e/test_auth.py
+          docker rm -f e2e
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+            type=ref,event=pr
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push (amd64 + arm64)
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: mode=max
+          sbom: true
+
+      - name: Attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

@@ -1,62 +1,70 @@
-Contributions are made by members of this repository as a member, please ensure the established criteria is being followed. 
-If clarification is required, create an issue using the label **question**.
+Contributions are made by members of this repository. Please follow the criteria below.
+If anything is unclear, create an issue using the label **question**.
 
-## Important Instructions
-The following commands will ensure that secrets don't get revealed to the public.
+> This project was built by hand from 2021 (originally organised through ClickUp, see the
+> historical notes at the bottom). In December 2026 it was modernised with help from an AI
+> assistant; those commits are authored as "Claude" so it's always clear what was AI-made.
+> If you use AI tools for a contribution, please say so in the pull request too.
 
-```powershell
-git update-index --skip-worktree .\src\environments\environment.prod.ts
-git update-index --skip-worktree .\src\environments\environment.ts
-```
+## Important instructions
 
-## Requesting a issue 
+Secrets never go in the repository. The site reads its Supabase settings at runtime from
+environment variables (`SUPABASE_URL`, `SUPABASE_ANON_KEY`), so there are no environment
+files to protect any more. For local development, put values in `public/config.json` and
+don't commit them, or use a `.env` file (already git-ignored) with Docker Compose.
 
-Request an issue using the label **feature** and provide details. No formailties required.
+Never use the Supabase `service_role` / `sb_secret_` key anywhere in this project.
 
-Once the feature is approved, it will become available on clickup for the assignee to tackle.
+## Before opening a pull request
 
-## Getting Assigned to a feature branch
-
-If you are not assigned to a feature, head over to the clickup board and look for a feature that does not have an assignee. 
-
-Create a issue and use the label *assign* providing details on the feature and assignee.
-
-## Working on a feature branch
-
-To get started, clone the repository to tackle an assigned feature.
-
-Head over to the Project Board on Clickup > Click on the task/subtask > Click the github icon. 
-
-This will automatically generated code snipits for you.
-
-Begin by clicking on *Create & Checkout a new branch*. 
-
-For Example:
-
-`git checkout -b "CU-32u7m4_Create-Development-Environment_Andrew"`
-
-Then use *Link a single commit* as a reference for your commits, the message can be changed. However, ensure the TaskID and - **remain** the same. 
-
-For Example: 
-
-`git commit -m "CU-32u7m4 - Create Development Environment"` 
-
-`git commit -m "CU-32u7m4 - Made Dev Environment"`
-
-Once done create a pull request. 
-
-## Pull Request Process
-- Either Git ignore or remove dependencies. 
-- Increase the version numbers in package.json.
-- Ensure the target branch is the main branch. Main will always contain the latests merged development code.
-
-## Build and Tag Release
-Create a pull request from development to release and tag the commit to initiate the git build workflow. 
-
-example tagging. 
+Run everything CI runs:
 
 ```bash
-git add .; git commit -m "Release"; git push
-git tag -a v0.1 -m "v0.1 Initial build workflow testing"
-git push origin v0.1
+npm ci
+npm run lint
+npm test
+npm run build
+npm run check:videos     # if you touched src/app/videos.json
 ```
+
+To run the browser tests, serve a build (for example with `docker compose up` or
+`docker run` using `SUPABASE_URL=http://localhost:54321` and any anon-style key), start the
+fake auth server with `python3 e2e/mock_gotrue.py`, then run `npm run e2e`
+(needs `pip install -r e2e/requirements.txt && playwright install chromium`).
+
+## Requesting an issue
+
+Request an issue using the label **feature** and provide details. No formalities required.
+
+## Pull request process
+
+- Keep dependencies out of the repo (`node_modules`, `dist`).
+- Bump the version in `package.json` and add a line to `CHANGELOG.md`.
+- Target the `main` branch. Main always contains the latest merged code, and every push
+  to it publishes `ghcr.io/taghead/burger.andrewchander.com:latest`.
+
+## Build and tag a release
+
+Tag the commit with a three-part version to publish a versioned Docker image:
+
+```bash
+git tag -a v2.1.0 -m "v2.1.0"
+git push origin v2.1.0
+```
+
+This publishes `:2.1.0` and `:2.1` alongside `:latest`. (Two-part tags like the old
+`v0.1` style no longer trigger a release build.)
+
+---
+
+## Historical notes (2021 workflow)
+
+The original team picked up work from a ClickUp board. Branches and commits carried the
+ClickUp task ID, for example:
+
+```bash
+git checkout -b "CU-32u7m4_Create-Development-Environment_Andrew"
+git commit -m "CU-32u7m4 - Create Development Environment"
+```
+
+and releases went from a development branch to a release branch, tagged like `v0.1`.

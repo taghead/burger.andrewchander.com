@@ -1,3 +1,6 @@
+> Written by hand in 2021 as a TypeScript primer for the original contributors. Still a
+> useful refresher; the language has moved on a little since.
+
 # Type Annotations
 
 There are three keywords to keep in mind. `let`, `const` and `var`.

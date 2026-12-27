@@ -1,0 +1,73 @@
+# Public HTTPS deployment: Caddy gets and renews a Let's Encrypt certificate and
+# forwards traffic to the burger container, which is never exposed directly.
+#
+#   1. Point your domain's DNS (A/AAAA record) at this server.
+#   2. echo "DOMAIN=burger.example.com" > .env     (plus SUPABASE_* if you want accounts)
+#   3. docker compose -f examples/docker-compose.https.yml up -d
+#
+# Ports 80 and 443 must be reachable from the internet for the certificate.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to burger:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      web:
+        ipv4_address: 172.30.0.2
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      burger:
+        condition: service_healthy
+
+  burger:
+    image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
+    restart: unless-stopped
+    # No published ports: only Caddy can reach it.
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      # Only Caddy's fixed address may set X-Forwarded-For, so rate limits and
+      # logs see each visitor's real IP and nobody else can spoof it.
+      TRUSTED_PROXIES: 172.30.0.2
+    networks:
+      - web
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  caddy-data:
+  caddy-config:

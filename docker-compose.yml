@@ -1,6 +1,60 @@
-version: '3'
+# Example: run the published image with a locked-down container.
+#
+#   cp .env.example .env    # optional, only if you want accounts (Supabase)
+#   docker compose up -d
+#   open http://localhost:8080
+#
+# For a public site with HTTPS, use examples/docker-compose.https.yml instead
+# (Caddy with automatic certificates), or put your own reverse proxy in front.
+
 services:
-  app:
+  burger:
+    # Published by .github/workflows/docker-publish.yml. Replace OWNER/REPO if you fork.
+    image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
+    # To build locally instead of pulling, uncomment:
+    # build: .
     container_name: burger
-    build: .
-    image: burger
+    restart: unless-stopped
+
+    ports:
+      # Bound to localhost only; your reverse proxy publishes it to the world.
+      - "127.0.0.1:8080:8080"
+
+    environment:
+      # Leave both empty to run without accounts. Only ever use the anon /
+      # publishable key here: the container refuses to start with a service key.
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      # If a reverse proxy sits in front, list its IP/CIDR so nginx uses each
+      # visitor's real IP for rate limits and logs (see examples/ for HTTPS).
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+
+    # --- Hardening ---
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 128m
+    cpus: 0.5
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 4096
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

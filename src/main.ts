@@ -1,12 +1,21 @@
-import { enableProdMode } from '@angular/core';
-import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { buildAppConfig } from './app/app.config';
+import { App } from './app/app';
+import { loadRuntimeConfig } from './app/runtime-config';
+import { clearStaleChunkFlag } from './app/stale-deploy';
 
-import { AppModule } from './app/app.module';
-import { environment } from './environments/environment';
-
-if (environment.production) {
-  enableProdMode();
+function showStartupError(): void {
+  const root = document.querySelector('app-root');
+  if (root) {
+    root.textContent = 'The burgers failed to load. Please refresh the page.';
+    root.classList.add('startup-error');
+  }
 }
 
-platformBrowserDynamic().bootstrapModule(AppModule)
-  .catch(err => console.error(err));
+loadRuntimeConfig()
+  .then((runtimeConfig) => bootstrapApplication(App, buildAppConfig(runtimeConfig)))
+  .then(() => setTimeout(clearStaleChunkFlag, 10_000))
+  .catch((err) => {
+    console.error(err);
+    showStartupError();
+  });

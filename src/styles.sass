@@ -1,34 +1,37 @@
-@import '~@angular/material/theming'
-@include mat-core()
+@use '@angular/material' as mat
 
-$dark-primary: mat-palette($mat-blue-grey)
-$dark-accent:  mat-palette($mat-amber, A200, A100, A400)
-$dark-warn:    mat-palette($mat-deep-orange)
-$dark-theme:   mat-dark-theme(( color: ( primary: $dark-primary, accent: $dark-accent, warn: $dark-warn, )))
-
-@include angular-material-color($dark-theme)
-
-$background-color-primary: #1e1e1e
-$background-color-primary-transparent: #0000006e
-$text-color-primary: #FFFFFF
-$text-color-secondary: #ffe3d7
-
-$main-height: 100vh
+// Fonts and icons are bundled and served from this origin, so the page makes
+// no requests to Google Fonts and the CSP can stay at font-src 'self'.
 
 html
-  //background-color: $background-color-primary-transparent
-  background:
-    image: url(https://image.freepik.com/free-vector/collection-handrawn-elements-fast-food_125540-314.jpg)
-    position: centre
+  color-scheme: dark
+  @include mat.theme((color: (theme-type: dark, primary: mat.$orange-palette, tertiary: mat.$yellow-palette), typography: Roboto, density: 0))
+  --burger-text: #ffffff
+  --burger-text-accent: #ffe3d7
+  --burger-surface: #1e1e1ef0
+
+html, body
+  margin: 0
+  min-height: 100%
 
 body
-  min-height: 75vh
-  height: fit-content
-  background-color: $background-color-primary-transparent
+  font-family: Roboto, 'Helvetica Neue', sans-serif
+  color: var(--burger-text)
+  background-color: #2a1a10
+  background-image: radial-gradient(circle at 20% 20%, rgba(255, 170, 60, 0.18), transparent 40%), radial-gradient(circle at 80% 70%, rgba(200, 60, 30, 0.2), transparent 45%), radial-gradient(circle at 50% 100%, rgba(120, 180, 60, 0.12), transparent 50%)
+  background-attachment: fixed
 
-footer
-  background-color: $background-color-primary
-  clear: both
-  position: relative
-  min-height: 10vh
-  height: fit-content
+// Plain-text fallback written by main.ts if the app cannot start.
+.startup-error
+  display: block
+  padding: 3rem 1rem
+  text-align: center
+
+// Shown by CSS alone until Angular renders (and stays if scripts can't load).
+app-root:empty::before
+  content: 'Loading burgers…'
+  display: block
+  padding: 3rem 1rem
+  text-align: center
+  opacity: 0.8
+

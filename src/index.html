@@ -1,14 +1,29 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Consume the borgor</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link rel="preconnect" href="https://fonts.gstatic.com">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-</head>
-<app-root></app-root>
+  <head>
+    <meta charset="utf-8" />
+    <title>Consume the borgor</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Random burger clips. Consume the borgor." />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="theme-color" content="#2a1a10" />
+    <meta name="color-scheme" content="dark" />
+    <!-- Link previews (chat apps, social sites) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Consume the borgor" />
+    <meta
+      property="og:description"
+      content="Press the button, get a random burger clip. A hand-made site from 2021, updated with AI in 2026."
+    />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <!-- Start fetching runtime settings while the app's scripts download. -->
+    <link rel="preload" href="/config.json" as="fetch" crossorigin />
+  </head>
+  <body class="mat-typography">
+    <!-- nginx replaces __CSP_NONCE__ with a fresh random value per response -->
+    <app-root ngCspNonce="__CSP_NONCE__"></app-root>
+    <noscript>This site needs JavaScript to serve burgers.</noscript>
+  </body>
 </html>
