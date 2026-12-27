@@ -39,8 +39,15 @@ if [ -n "$SUPABASE_URL" ] || [ -n "$SUPABASE_ANON_KEY" ]; then
     fail "SUPABASE_URL must be an https:// origin with no path (http:// only for localhost)"
   fi
 
-  printf '%s' "$SUPABASE_ANON_KEY" | grep -Eq '^[A-Za-z0-9._-]{20,2048}$' \
-    || fail "SUPABASE_ANON_KEY has an unexpected format"
+  # Validate key length separately (BusyBox grep has limited
+  # support for interval repetition).
+  key_length=${#SUPABASE_ANON_KEY}
+
+  [ "$key_length" -ge 20 ] && [ "$key_length" -le 2048 ] \
+    || fail "SUPABASE_ANON_KEY has an unexpected length"
+
+  printf '%s' "$SUPABASE_ANON_KEY" | grep -Eq '^[A-Za-z0-9._-]+$' \
+    || fail "SUPABASE_ANON_KEY has unexpected characters"
 
   case "$SUPABASE_ANON_KEY" in
     sb_secret_*) fail "SUPABASE_ANON_KEY is a secret key; use the anon/publishable key" ;;
