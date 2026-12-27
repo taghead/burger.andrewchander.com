@@ -177,13 +177,19 @@ async def main():
             if await switch.get_attribute("aria-checked") == "false":
                 await switch.click()
                 await expect(switch).to_have_attribute("aria-checked", "true")
-        for title in [UPLOAD_TITLE, "E2E YouTube clip"]:
-            item = pg.locator("ul.library > li").filter(
-                has_text="E2E edited YouTube clip"
-            )
+        for title in [UPLOAD_TITLE + " (edited)", "E2E YouTube clip"]:
+            item = pg.locator("ul.library > li").filter(has_text=title)
+
+            print("Deleting:", title)
+            print("Current URL:", pg.url)
+            print("Matching items:", await item.count())
+
             await item.get_by_role("button", name="Delete").click()
             await item.get_by_role("button", name="Really delete?").click()
-            await expect(library.filter(has_text=title)).to_have_count(0, timeout=10000)
+
+            await expect(
+                pg.locator("ul.library > li").filter(has_text=title)
+            ).to_have_count(0, timeout=10000)
         check("deletes clips (with a confirm step)", await library.count() == start_count)
         check("deleted video file is gone", status("/" + src) == 404)
 
