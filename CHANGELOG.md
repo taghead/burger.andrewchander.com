@@ -11,6 +11,18 @@ From **December 2026**, the site was modernised with an AI assistant (Claude, by
 Anthropic), working from the original code and Andrew's direction. Those commits are
 authored as "Claude". The idea, the look and the original code are human-made.
 
+## 2.4.1 — 2026-12-27 (AI-assisted)
+
+**Fixed**
+- The GitHub Pages browser tests could fail on CI: right after "Sign out" the test read the
+  page heading once, sometimes before the page had re-rendered, and saw the old card's
+  "Admin". The site was fine; the tests now wait for the expected text everywhere they
+  check something that changes after a click.
+- Failed browser checks now show up in the GitHub run summary with their reason, instead
+  of a bare "Error:" (the details used to be only in the expanded step log).
+- `E2E_CPU_THROTTLE=4` slows the test browser down 4x to shake out timing problems like
+  this one; every browser suite passes with it.
+
 ## 2.4.0 — 2026-12-27 (AI-assisted)
 
 **Admin area at `/login`**

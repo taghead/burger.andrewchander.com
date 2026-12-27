@@ -13,6 +13,8 @@ from contextlib import asynccontextmanager
 YOUTUBE = "https://www.youtube-nocookie.com/**"
 # When set (CI does), screenshots of every open page are saved here on failure.
 SCREENSHOT_DIR = os.environ.get("SCREENSHOT_DIR")
+# E2E_CPU_THROTTLE=4 slows the page's CPU 4x (Chromium only), to shake out timing races.
+CPU_THROTTLE = float(os.environ.get("E2E_CPU_THROTTLE") or 0)
 _pages = []
 YOUTUBE_STUB = """<!doctype html><html><head><title>YouTube stand-in</title></head>
 <body style="margin:0;background:#000;color:#fff;font:14px sans-serif">
@@ -29,6 +31,14 @@ CSP_LISTENER = (
 )
 
 
+def annotate(title, detail=""):
+    """On GitHub Actions, show a failure in the run summary instead of a bare "Error:"."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    clean = lambda t: str(t).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")  # noqa: E731
+    print(f"::error title={clean(title).replace(',', '%2C').replace(':', '%3A')}::{clean(detail or title)[:2000]}")
+
+
 async def stub_youtube(context):
     async def fulfil(route):
         await route.fulfill(status=200, content_type="text/html", body=YOUTUBE_STUB)
@@ -42,6 +52,9 @@ async def new_page(browser, **context_options):
     await stub_youtube(context)
     await context.add_init_script(CSP_LISTENER)
     page = await context.new_page()
+    if CPU_THROTTLE > 1:
+        cdp = await context.new_cdp_session(page)
+        await cdp.send("Emulation.setCPUThrottlingRate", {"rate": CPU_THROTTLE})
     _pages.append(page)
     return page
 
@@ -70,6 +83,7 @@ async def failure_shots(prefix):
     except BaseException:
         print(f"FAIL {prefix}: the test crashed:")
         traceback.print_exc()
+        annotate(f"e2e {prefix} crashed", traceback.format_exc(limit=3))
         await screenshots(prefix)
         raise
 

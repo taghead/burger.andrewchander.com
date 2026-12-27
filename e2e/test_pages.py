@@ -8,7 +8,7 @@ Env: BASE_URL (default http://127.0.0.1:8090/burger.andrewchander.com),
 import asyncio, os, re, sys, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import failure_shots, new_page, screenshots, watch_problems  # noqa: E402
+from common import annotate, failure_shots, new_page, screenshots, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright, expect  # noqa: E402
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8090/burger.andrewchander.com").rstrip("/")
@@ -21,6 +21,8 @@ results = []
 def check(name, cond, detail=""):
     results.append((name, bool(cond)))
     print(("PASS " if cond else "FAIL ") + name + (f"  [{detail}]" if detail and not cond else ""))
+    if not cond:
+        annotate(f"{os.path.basename(__file__)}: {name}", detail)
 
 
 def get(path):
@@ -80,16 +82,18 @@ async def main():
 
         # /login works from the sub-path (via 404.html) and lazy-loads under the meta CSP.
         await pg.goto(BASE + "/login", wait_until="networkidle")
-        heading = pg.locator(".card h1").first
+        card = pg.locator(".card").first
+        expected = "Admin sign in" if EXPECT_ACCOUNTS else "isn't set up"
         try:
-            await heading.wait_for(timeout=10000)
-            page_text = await pg.locator(".card").first.inner_text()
-        except Exception:  # noqa: BLE001
-            page_text = ""
+            await expect(card).to_contain_text(expected, timeout=10000)
+            shown = True
+        except AssertionError:
+            shown = False
+        page_text = (await card.inner_text())[:120] if await card.count() else ""
         if EXPECT_ACCOUNTS:
-            check("/login shows the admin sign-in (accounts configured)", "Admin sign in" in page_text, page_text[:120])
+            check("/login shows the admin sign-in (accounts configured)", shown, page_text)
         else:
-            check("/login explains sign-in isn't set up", "isn't set up" in page_text, page_text[:120])
+            check("/login explains sign-in isn't set up", shown, page_text)
 
         await pg.goto(BASE + "/deep/link", wait_until="networkidle")
         check("deep links render the app", await pg.locator("button.consume").count() == 1)

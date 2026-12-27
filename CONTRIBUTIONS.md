@@ -43,7 +43,8 @@ BASE_URL=http://localhost:8080 ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='…
   python3 e2e/test_admin.py     # add RESET_PASSWORD='…' to also test a real reset via Mailpit
 ```
 
-Set `SCREENSHOT_DIR=/tmp/shots` to keep screenshots when a browser test fails.
+Set `SCREENSHOT_DIR=/tmp/shots` to keep screenshots when a browser test fails, and
+`E2E_CPU_THROTTLE=4` to run the browser 4x slower (shakes out timing races).
 
 ## Requesting an issue
 

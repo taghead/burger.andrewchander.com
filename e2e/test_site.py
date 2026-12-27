@@ -6,7 +6,7 @@ Env: BASE_URL (default http://127.0.0.1:8080), BROWSER_CHANNEL (optional).
 import asyncio, os, re, sys, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import failure_shots, new_page, screenshots, watch_problems  # noqa: E402
+from common import annotate, failure_shots, new_page, screenshots, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright, expect
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8080")
@@ -18,6 +18,8 @@ results = []
 def check(name, cond, detail=""):
     results.append((name, bool(cond)))
     print(("PASS " if cond else "FAIL ") + name + (f"  [{detail}]" if detail and not cond else ""))
+    if not cond:
+        annotate(f"{os.path.basename(__file__)}: {name}", detail)
 
 
 async def main():
