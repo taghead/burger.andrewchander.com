@@ -11,6 +11,20 @@ From **December 2026**, the site was modernised with an AI assistant (Claude, by
 Anthropic), working from the original code and Andrew's direction. Those commits are
 authored as "Claude". The idea, the look and the original code are human-made.
 
+## 2.4.2 — 2026-12-27 (AI-assisted)
+
+**CI: failures always say what failed**
+- The image job's browser-test step failed with only GitHub's generic "exit code 1"
+  and no screenshots, so it stopped before any browser check ran. Two blind spots could
+  do that: the wait for the container gave up silently after 20 s, and the site test's
+  first server checks could crash without being reported. Both now fail with a clear
+  message (and the container's logs).
+- Any failing command in the browser-test, full-stack and Pages steps becomes an
+  annotation naming the command, and any crash in a test, even before the browser
+  starts, is annotated with its error.
+- Installing Playwright and Chromium is now its own step, so a download or system-package
+  problem is visibly separate from a test failure.
+
 ## 2.4.1 — 2026-12-27 (AI-assisted)
 
 **Fixed**

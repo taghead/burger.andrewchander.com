@@ -9,7 +9,7 @@ default: Playwright's bundled Chromium), SCREENSHOT_DIR (optional).
 import asyncio, json, os, sys, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import annotate, failure_shots, new_page, screenshots, watch_problems  # noqa: E402
+from common import annotate, failure_shots, new_page, run, screenshots, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright, expect
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8080")
@@ -136,4 +136,4 @@ async def main():
     sys.exit(1 if failed else 0)
 
 
-asyncio.run(main())
+run(main, "auth")

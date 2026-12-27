@@ -8,7 +8,7 @@ Env: BASE_URL (default http://127.0.0.1:8090/burger.andrewchander.com),
 import asyncio, os, re, sys, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import annotate, failure_shots, new_page, screenshots, watch_problems  # noqa: E402
+from common import annotate, failure_shots, new_page, run, screenshots, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright, expect  # noqa: E402
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8090/burger.andrewchander.com").rstrip("/")
@@ -108,4 +108,4 @@ async def main():
     sys.exit(1 if failed else 0)
 
 
-asyncio.run(main())
+run(main, "pages")

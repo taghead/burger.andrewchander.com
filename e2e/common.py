@@ -75,6 +75,21 @@ async def screenshots(prefix):
             print(f"screenshot failed for {page.url}: {err}")
 
 
+def run(main, name):
+    """Runs a test's main() so that any crash, even before the browser starts
+    (e.g. the server isn't up), is reported clearly and annotated on GitHub."""
+    import asyncio, sys
+    try:
+        asyncio.run(main())
+    except SystemExit:
+        raise
+    except BaseException as err:  # noqa: BLE001
+        print(f"FAIL {name} crashed: {type(err).__name__}: {err}")
+        traceback.print_exc()
+        annotate(f"e2e {name} crashed: {type(err).__name__}", f"{err}\n\n{traceback.format_exc(limit=4)}")
+        sys.exit(1)
+
+
 @asynccontextmanager
 async def failure_shots(prefix):
     """Wrap a test's browser work: on a crash, print where and keep screenshots."""
@@ -83,8 +98,7 @@ async def failure_shots(prefix):
     except BaseException:
         print(f"FAIL {prefix}: the test crashed:")
         traceback.print_exc()
-        annotate(f"e2e {prefix} crashed", traceback.format_exc(limit=3))
-        await screenshots(prefix)
+        await screenshots(prefix)  # run() annotates the crash
         raise
 
 

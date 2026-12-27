@@ -180,16 +180,20 @@ jobs:
       - name: Install axe-core for accessibility checks
         run: npm ci --ignore-scripts
 
+      - name: Install browser test tools (Playwright + Chromium)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r e2e/requirements.txt
+          .venv/bin/playwright install --with-deps chromium
+
       - name: Browser tests (site + /login against a fake Supabase)
         env:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
         run: |
           set -eu
-          # On any failure, show what the container logged.
-          trap 'echo "::group::container logs"; docker logs e2e 2>&1 | tail -n 200; echo "::endgroup::"' ERR
-          python3 -m venv .venv
-          .venv/bin/pip install --quiet -r e2e/requirements.txt
-          .venv/bin/playwright install --with-deps chromium
+          # On any failure: name the command in the run summary and show the container's logs.
+          trap 'rc=$?; echo "::error title=Browser tests::exit $rc from: $BASH_COMMAND"
+                echo "::group::container logs"; docker logs e2e 2>&1 | tail -n 200; echo "::endgroup::"' ERR
           .venv/bin/python e2e/mock_gotrue.py &
           b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
           anon="$(b64 '{"alg":"HS256","typ":"JWT"}').$(b64 '{"role":"anon","iss":"e2e"}').e2e-signature"
@@ -198,7 +202,15 @@ jobs:
             --cap-drop ALL --security-opt no-new-privileges:true \
             -e SUPABASE_URL=http://localhost:54321 -e SUPABASE_ANON_KEY="$anon" \
             burger:smoke
-          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          up=0
+          for _ in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/healthz; then up=1; break; fi
+            sleep 1
+          done
+          if [ "$up" != 1 ]; then
+            echo "::error title=Container did not start::the site container never answered /healthz; its logs follow"
+            docker ps -a; docker logs e2e 2>&1 | tail -n 200; exit 1
+          fi
           .venv/bin/python e2e/test_site.py
           .venv/bin/python e2e/test_auth.py
           docker rm -f e2e
@@ -210,7 +222,8 @@ jobs:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
         run: |
           set -eu
-          trap 'echo "::group::docker compose ps"; docker compose ps -a; echo "::endgroup::"
+          trap 'rc=$?; echo "::error title=Full stack test::exit $rc from: $BASH_COMMAND"
+                echo "::group::docker compose ps"; docker compose ps -a; echo "::endgroup::"
                 echo "::group::docker compose logs"; docker compose logs --no-color --tail 200; echo "::endgroup::"' ERR
           docker compose up -d --no-build
           for _ in $(seq 1 90); do
@@ -222,7 +235,10 @@ jobs:
             [ "$ok" = 1 ] && break
             sleep 2
           done
-          [ "$ok" = 1 ] || { echo "stack did not become healthy" >&2; false; }
+          if [ "$ok" != 1 ]; then
+            echo "::error title=Stack did not become healthy::see docker compose ps / logs below"
+            false
+          fi
 
           # Create the admin exactly as setup.sh does (password on stdin).
           password="$(openssl rand -hex 16)"
@@ -372,6 +388,12 @@ jobs:
           echo "BASE_PATH=$base" >> "$GITHUB_ENV"
           npm run build -- --base-href "$base"
 
+      - name: Install browser test tools (Playwright + Chromium)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r e2e/requirements.txt
+          .venv/bin/playwright install --with-deps chromium
+
       - name: Browser tests of the Pages build (against a fake Supabase)
         env:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
@@ -379,11 +401,9 @@ jobs:
           set -eu
           b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
           anon="$(b64 '{"alg":"HS256","typ":"JWT"}').$(b64 '{"role":"anon","iss":"e2e"}').e2e-signature"
+          trap 'rc=$?; echo "::error title=Pages browser tests::exit $rc from: $BASH_COMMAND"' ERR
           cp -r dist/burger /tmp/pages-test
           SUPABASE_URL=http://localhost:54321 SUPABASE_ANON_KEY="$anon" node scripts/build-pages.mjs /tmp/pages-test
-          python3 -m venv .venv
-          .venv/bin/pip install --quiet -r e2e/requirements.txt
-          .venv/bin/playwright install --with-deps chromium
           .venv/bin/python e2e/mock_gotrue.py &
           .venv/bin/python e2e/pages_server.py /tmp/pages-test --prefix "$BASE_PATH" --port 8090 &
           sleep 1

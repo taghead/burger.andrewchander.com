@@ -6,7 +6,7 @@ Env: BASE_URL (default http://127.0.0.1:8080), BROWSER_CHANNEL (optional).
 import asyncio, os, re, sys, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import annotate, failure_shots, new_page, screenshots, watch_problems  # noqa: E402
+from common import annotate, failure_shots, new_page, run, screenshots, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright, expect
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8080")
@@ -24,16 +24,23 @@ def check(name, cond, detail=""):
 
 async def main():
     # Server-level checks
-    with urllib.request.urlopen(BASE + "/") as r:
-        html = r.read().decode()
-        csp = r.headers.get("Content-Security-Policy", "")
+    try:
+        with urllib.request.urlopen(BASE + "/", timeout=10) as r:
+            html = r.read().decode()
+            csp = r.headers.get("Content-Security-Policy", "")
+    except OSError as err:
+        check(f"the site answers at {BASE}", False, f"{type(err).__name__}: {err}")
+        sys.exit(1)
     nonce = re.search(r"'nonce-([0-9a-f]+)'", csp)
     check("CSP header carries a nonce", nonce)
     check("every nonce in the page matches the header",
           nonce and set(re.findall(r'nonce="([^"]+)"', html)) == {nonce.group(1)})
     check("no placeholder nonce left in the page", "__CSP_NONCE__" not in html)
-    with urllib.request.urlopen(BASE + "/3rdpartylicenses.txt") as r:
-        check("third-party licences are served", r.status == 200 and b"MIT" in r.read())
+    try:
+        with urllib.request.urlopen(BASE + "/3rdpartylicenses.txt", timeout=10) as r:
+            check("third-party licences are served", r.status == 200 and b"MIT" in r.read())
+    except OSError as err:
+        check("third-party licences are served", False, f"{type(err).__name__}: {err}")
 
     async with async_playwright() as p, failure_shots("site"):
         b = await p.chromium.launch(channel=CHANNEL, args=ARGS)
@@ -178,4 +185,4 @@ async def main():
     sys.exit(1 if failed else 0)
 
 
-asyncio.run(main())
+run(main, "site")
