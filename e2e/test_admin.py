@@ -177,12 +177,12 @@ async def main():
             if await switch.get_attribute("aria-checked") == "false":
                 await switch.click()
                 await expect(switch).to_have_attribute("aria-checked", "true")
-        for title in [UPLOAD_TITLE + " (edited)", "E2E YouTube clip"]:
+        for title in [UPLOAD_TITLE + " (edited)", "Me at the zoo"]:
             item = pg.locator("ul.library > li").filter(has_text=title)
 
+            await expect(item).to_have_count(1, timeout=10000)
+
             print("Deleting:", title)
-            print("Current URL:", pg.url)
-            print("Matching items:", await item.count())
 
             await item.get_by_role("button", name="Delete").click()
             await item.get_by_role("button", name="Really delete?").click()
