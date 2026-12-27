@@ -178,7 +178,9 @@ async def main():
                 await switch.click()
                 await expect(switch).to_have_attribute("aria-checked", "true")
         for title in [UPLOAD_TITLE, "E2E YouTube clip"]:
-            item = library.filter(has_text=title)
+            item = pg.locator("ul.library > li").filter(
+                has_text="E2E edited YouTube clip"
+            )
             await item.get_by_role("button", name="Delete").click()
             await item.get_by_role("button", name="Really delete?").click()
             await expect(library.filter(has_text=title)).to_have_count(0, timeout=10000)
