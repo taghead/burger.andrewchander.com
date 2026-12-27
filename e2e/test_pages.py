@@ -8,7 +8,7 @@ Env: BASE_URL (default http://127.0.0.1:8090/burger.andrewchander.com),
 import asyncio, os, re, sys, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import new_page, watch_problems  # noqa: E402
+from common import failure_shots, new_page, screenshots, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright, expect  # noqa: E402
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8090/burger.andrewchander.com").rstrip("/")
@@ -48,7 +48,7 @@ async def main():
     check("config.json is published", '"supabaseUrl"' in cfg)
     check("no service keys in config.json", "service_role" not in cfg and "sb_secret_" not in cfg)
 
-    async with async_playwright() as p:
+    async with async_playwright() as p, failure_shots("pages"):
         b = await p.chromium.launch(channel=CHANNEL, args=ARGS)
         pg = await new_page(b, viewport={"width": 1280, "height": 900})
         problems, config_requests = [], []
@@ -75,24 +75,28 @@ async def main():
         check("'Consume another' changes the clip every time", repeats == 0)
         check("changing clips does not grow Back history", await pg.evaluate("history.length") == h0)
 
-        login = pg.locator("mat-toolbar button.mat-mdc-unelevated-button")
+        check("no sign-in button on the public page",
+              await pg.locator("mat-toolbar").get_by_role("button", name="Login").count() == 0)
+
+        # /login works from the sub-path (via 404.html) and lazy-loads under the meta CSP.
+        await pg.goto(BASE + "/login", wait_until="networkidle")
+        heading = pg.locator(".card h1").first
+        try:
+            await heading.wait_for(timeout=10000)
+            page_text = await pg.locator(".card").first.inner_text()
+        except Exception:  # noqa: BLE001
+            page_text = ""
         if EXPECT_ACCOUNTS:
-            check("Login button shown (accounts configured)", await login.count() == 1)
-            await login.click()
-            try:
-                await expect(pg.locator("mat-dialog-container")).to_be_visible(timeout=5000)
-                opened = True
-            except AssertionError:
-                opened = False
-            check("sign-in dialog lazy-loads under the meta CSP", opened)
-            await pg.keyboard.press("Escape")
+            check("/login shows the admin sign-in (accounts configured)", "Admin sign in" in page_text, page_text[:120])
         else:
-            check("no Login button (accounts not configured)", await login.count() == 0)
+            check("/login explains sign-in isn't set up", "isn't set up" in page_text, page_text[:120])
 
         await pg.goto(BASE + "/deep/link", wait_until="networkidle")
         check("deep links render the app", await pg.locator("button.consume").count() == 1)
 
         check("no CSP violations or page errors from the site", not problems, problems)
+        if any(not ok for _, ok in results):
+            await screenshots("pages")
         await b.close()
 
     failed = [n for n, ok in results if not ok]

@@ -7,16 +7,26 @@ that grew out of it.
 ## Big picture
 
 ```
-Browser ──HTTPS──► reverse proxy (TLS) ──► container: nginx :8080 (uid 101, read-only FS)
-   │                                         ├─ /            static Angular build
-   │                                         ├─ /config.json written at start-up from env vars
-   │                                         └─ /healthz     liveness check
-   ├──► www.youtube-nocookie.com  (the clip player, sandboxed iframe)
-   └──► <project>.supabase.co     (accounts, only when configured)
+Browser ──HTTPS──► reverse proxy (TLS) ──► burger: nginx :8080 (uid 101, read-only FS)
+   │                                         ├─ /                  static Angular build
+   │                                         ├─ /config.json       written at start-up from env vars
+   │                                         ├─ /api/videos        ─┐
+   │                                         ├─ /uploads/<uuid>.*   │ full stack only
+   │                                         ├─ /login/api/…       ─┼─► api (Node, uid 1000) ──► db (PostgreSQL)
+   │                                         ├─ /login/auth/v1/…   ─┴─► auth (GoTrue) ─────────► db, mailpit
+   │                                         └─ /healthz           liveness check
+   └──► www.youtube-nocookie.com  (YouTube clips, sandboxed iframe)
 ```
 
-There is no backend of our own. nginx serves static files, YouTube plays the clips and
-Supabase handles accounts.
+Three ways to run it:
+
+- **Quick start / GitHub Pages**: static files only. The built-in playlist, no admin area.
+- **Full stack** (`docker-compose.yml`): the site plus the video library API, PostgreSQL,
+  the auth server and Mailpit. The playlist and admin list live in the database.
+- **Full stack with hosted Supabase**: as above, but sign-in goes to a Supabase project.
+
+nginx decides at start-up which of these it is (from env vars) and writes the matching
+locations; switched-off services answer 404.
 
 ## The app (`src/app`)
 
@@ -25,11 +35,14 @@ Supabase handles accounts.
 | `main.ts` | Fetches `/config.json` (preloaded by `index.html`, 4 s timeout), then starts Angular. If start-up fails the page says so; before scripts run, CSS shows "Loading burgers…". |
 | `runtime-config.ts` | Validates that config. Anything odd, such as a service-role key, non-https URL or bad characters, turns accounts off instead of failing open. |
 | `app.ts` | Layout: header, side menu (`mat-drawer`), player, footer. |
-| `body/` | The player. Each clip gets a brand-new iframe (keyed `@for`), so clips never add entries to the browser's Back history; the button stays outside that block so it keeps keyboard focus. Handles an empty or one-clip playlist. |
+| `app.routes.ts` | `/` the player, `/login` the admin area (lazy-loaded), anything else the player. |
+| `clips.ts` | `PlaylistService`: starts with the built-in list and switches to `api/videos` when the API answers. Every clip from the server is re-validated (`parseClip`): only `uploads/<uuid>.<ext>` paths, video types, http(s) source links. |
+| `body/` | The player. Each clip gets brand-new player elements (keyed `@for`), so clips never add entries to the browser's Back history; the button stays outside that block so it keeps keyboard focus. Handles an empty or one-clip playlist. |
+| `body/archived-player.ts` | Uploaded clips. Source YouTube → a YouTube-style frame (own controls, red progress, `k`/`f`/`m`/arrow keys, "Archived copy" note and original link); other sources → the browser's controls. |
 | `videos.json` / `videos.ts` | The clip list. IDs are validated against YouTube's 11-character format, and embeds are locked to youtube-nocookie.com. `nextIndex()` never repeats the current clip. |
-| `header/` | Title, menu button and the Login / Logout / "Set new password" button. |
-| `login-dialog/` | Sign in, sign up, forgot password and choose-new-password. Lazy-loaded through `open-login-dialog.ts`. |
-| `supabase.service.ts` | Wraps supabase-js v2 (PKCE flow). The SDK is imported only when accounts are enabled. It maps errors to messages that never reveal whether an account exists. |
+| `header/` | Title (a link home) and menu button. No sign-in button. |
+| `admin/` | The `/login` page: sign in, forgot password, choose a new password, then the dashboard (`admin-dashboard.ts`: add YouTube, upload with progress, library with hide/edit/delete). `admin-api.ts` calls `/login/api/` with the access token. |
+| `supabase.service.ts` | Wraps supabase-js v2 (PKCE flow). The SDK is imported only when sign-in is configured. `"same-origin"` in `config.json` means the local auth server at `/login/auth/v1`. Errors map to messages that never reveal whether an account exists. |
 | `stale-deploy.ts` | After a redeploy, an open page's old lazy chunks are gone: reload once (never offline, never in a loop). |
 | `icon/` | Five Material icons as inline SVG, instead of a 128 kB icon font. |
 | `footer/` | Origin note, acknowledgements, licence link. |
@@ -37,13 +50,31 @@ Supabase handles accounts.
 Angular 22 with standalone components, signals, zoneless change detection and OnPush
 (the default in v22).
 
-### Accounts
+### Sign-in and admins
 
-- Sign-in accepts any password length, so old accounts keep working. New passwords need at
-  least 10 characters and at most 72 bytes; keep this in step with Supabase's own settings.
-- Reset emails link back to the site with `?code=…`. supabase-js exchanges the code, fires
-  `PASSWORD_RECOVERY`, and the dialog opens in "Choose a new password" mode. Cancelling
-  signs that recovery session out.
+- There is no sign-up. `setup.sh` runs the one-off `setup` container (`api/src/setup-admin.mjs`),
+  which creates or updates the user through the auth server's admin API (with a 5-minute
+  token signed by the JWT key) and adds the email to the `admins` table.
+- New passwords need at least 10 characters and at most 72 bytes (enforced by the auth
+  server too).
+- Reset emails link to `/login/auth/v1/verify`, which redirects to `/login?code=…`.
+  supabase-js exchanges the code, fires `PASSWORD_RECOVERY`, and the page shows "Choose a new
+  password". Cancelling signs that recovery session out.
+
+## The API (`api/`)
+
+Node with two dependencies (`pg`, `busboy`), no framework.
+
+| File | What it does |
+|---|---|
+| `src/server.mjs` | Routes. Public: `GET /api/health`, `GET /api/videos` (visible clips). Admin (`/login/api/`): `me`, `videos` (list/add YouTube), `youtube/lookup`, `uploads`, `videos/:id` (edit/delete). Migrates and seeds on start, removes unfinished uploads. |
+| `src/auth.mjs` | Checks each bearer token with the auth server (`GET /user`, cached 30 s by hash) and requires a confirmed email in `admins`. Works the same with hosted Supabase; the API holds no signing key. |
+| `src/upload.mjs` | Streams one file to `.upload-<uuid>`, sniffs the first bytes, stops at the size limit, renames to `<uuid>.<ext>` only on success. |
+| `src/validate.mjs` | YouTube link parsing, text/URL/date rules, video sniffing. |
+| `migrations/` | SQL, applied once each in a transaction. Constraints repeat the important rules (kinds, file-name pattern, lengths). |
+
+Database roles: `auth_admin` owns schema `auth` (GoTrue), `burger_api` owns schema `burger`;
+neither can touch the other's, and `public` is closed to both.
 
 ## Security model
 
@@ -58,9 +89,15 @@ Angular 22 with standalone components, signals, zoneless change detection and On
   tampered file is refused.
 - **Container**: non-root, works read-only with all capabilities dropped. The entrypoint
   validates `SUPABASE_*` before anything is served.
-- **nginx**: only GET and HEAD, per-IP rate and connection limits (real visitor IPs via
-  `TRUSTED_PROXIES` behind a proxy), tiny request limits, dotfiles hidden, no version
-  banner, two fixed workers so it fits the container's memory and process limits.
+- **nginx**: only GET and HEAD, plus writes to `/login/api/` and `/login/auth/v1/` when those
+  services run. Per-IP rate and connection limits (stricter for sign-in and the admin API;
+  real visitor IPs via `TRUSTED_PROXIES` behind a proxy), tiny request limits except the
+  upload route, the auth server's `/admin` blocked, dotfiles hidden, no version banner, two
+  fixed workers so it fits the container's memory and process limits.
+- **Secrets**: generated on first start by the `secrets` container into a volume. The API
+  mounts a separate volume holding only its database password.
+- **Uploads**: content-sniffed, size-capped while streaming, random names, served only by an
+  exact `uploads/<uuid>.<ext>` pattern with a fixed video type; `media-src 'self'` in the CSP.
 
 ## Build and delivery
 
@@ -68,10 +105,13 @@ Angular 22 with standalone components, signals, zoneless change detection and On
   assets, then copies them into `nginx-unprivileged:alpine`.
 - `.github/workflows/ci-cd.yml`:
   1. **test**: validate files (`scripts/validate.mjs`), lint (ESLint, Hadolint,
-     ShellCheck, actionlint), audit, unit + property-based tests, script tests, build.
-  2. **image**: build the image, run the smoke tests (hardened flags, headers, non-root,
-     refuses service keys) and the browser tests (`e2e/`) against it, then push
-     multi-arch images to GHCR with SBOM and signed provenance.
+     ShellCheck, actionlint, Compose), audit, unit + property-based tests, script tests,
+     API tests against a PostgreSQL service container, build.
+  2. **image**: build both images, run the smoke tests (hardened flags, headers, non-root,
+     refuses service keys, 404 for switched-off services) and the browser tests (`e2e/`),
+     then start the whole Compose stack, create an admin like `setup.sh` does and run
+     `e2e/test_admin.py`. Push multi-arch images to GHCR with SBOMs and signed provenance.
+     Failures print container logs and attach screenshots.
   3. **pages**: build for GitHub Pages (`scripts/build-pages.mjs` adds a hash-based meta
      CSP, `config.json` from repository variables, `404.html`, `CNAME`), test it under
      `e2e/pages_server.py`, which mimics Pages.

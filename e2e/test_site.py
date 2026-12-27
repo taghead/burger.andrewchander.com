@@ -6,7 +6,7 @@ Env: BASE_URL (default http://127.0.0.1:8080), BROWSER_CHANNEL (optional).
 import asyncio, os, re, sys, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import new_page, watch_problems  # noqa: E402
+from common import failure_shots, new_page, screenshots, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright, expect
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8080")
@@ -33,7 +33,7 @@ async def main():
     with urllib.request.urlopen(BASE + "/3rdpartylicenses.txt") as r:
         check("third-party licences are served", r.status == 200 and b"MIT" in r.read())
 
-    async with async_playwright() as p:
+    async with async_playwright() as p, failure_shots("site"):
         b = await p.chromium.launch(channel=CHANNEL, args=ARGS)
         pg = await new_page(b, viewport={"width": 1280, "height": 900})
         problems = []
@@ -100,6 +100,10 @@ async def main():
               "Hand-made" in await pg.locator("footer .origin").inner_text())
         check("icons render as inline SVG", await pg.locator("app-icon svg path").count() >= 1)
 
+        # No sign-in button on the public site: the admin area is /login only
+        check("no sign-in button in the header",
+              await pg.locator("mat-toolbar").get_by_role("button", name=re.compile("log ?in|sign ?in", re.I)).count() == 0)
+
         # Deep links fall back to the app
         await pg.goto(BASE + "/some/deep/link", wait_until="networkidle")
         check("deep links load the app", await pg.locator("button.consume").count() == 1)
@@ -152,17 +156,19 @@ async def main():
             await axe("side menu")
             await ax.keyboard.press("Escape")
             await ax.wait_for_timeout(500)
-            login = ax.locator("mat-toolbar button.mat-mdc-unelevated-button")
-            if await login.count():
-                await login.click()
-                await ax.locator("mat-dialog-container").wait_for()
-                await ax.locator("mat-dialog-container button[type=submit]").click()
+            await ax.goto(BASE + "/login", wait_until="networkidle")
+            await ax.wait_for_timeout(500)
+            submit = ax.get_by_role("button", name="Sign in", exact=True)
+            if await submit.count():
+                await submit.click()  # shows the validation errors
                 await ax.wait_for_timeout(500)
-                await axe("sign-in dialog with errors")
+            await axe("admin sign-in page")
         else:
             print("SKIP accessibility checks (run npm ci first for axe-core)")
 
         check("no CSP violations or page errors from the site", not problems, problems)
+        if any(not ok for _, ok in results):
+            await screenshots("site")
         await b.close()
 
     failed = [n for n, ok in results if not ok]

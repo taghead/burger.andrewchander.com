@@ -18,8 +18,6 @@ const UNAVAILABLE: AuthResult = {
   message: 'Accounts are unavailable right now. Please try again later.',
 };
 const GENERIC_LOGIN_ERROR = 'Invalid email or password.';
-const GENERIC_SIGNUP_MESSAGE =
-  'If this email can be registered, a confirmation link is on its way. Check your inbox.';
 const GENERIC_RESET_MESSAGE = 'If an account exists for this email, a reset link has been sent.';
 
 /**
@@ -60,6 +58,8 @@ export class SupabaseService implements OnDestroy {
   readonly signedIn = computed(() => this.session() !== null);
   /** True after arriving from a password-reset email, until a new password is saved. */
   readonly recoveringPassword = signal(false);
+  /** False until a saved session (if any) has been restored, so pages don't flash the sign-in form. */
+  readonly ready = signal(!this.enabled);
 
   constructor() {
     this.clientPromise = this.enabled ? this.init() : null;
@@ -79,6 +79,7 @@ export class SupabaseService implements OnDestroy {
       // Keep this callback synchronous: awaiting Supabase calls inside it can deadlock.
       const { data } = client.auth.onAuthStateChange((event, session) => {
         this.session.set(session);
+        this.ready.set(true);
         if (event === 'PASSWORD_RECOVERY') {
           this.recoveringPassword.set(true);
         } else if (event === 'SIGNED_OUT') {
@@ -88,6 +89,7 @@ export class SupabaseService implements OnDestroy {
       this.unsubscribe = () => data.subscription.unsubscribe();
       return client;
     } catch (err) {
+      this.ready.set(true);
       if (reloadOnceForStaleChunk(err)) return null;
       console.error('Could not start Supabase auth', err);
       return null;
@@ -99,8 +101,8 @@ export class SupabaseService implements OnDestroy {
   }
 
   private redirectUrl(): string {
-    // The site's root, including any sub-path it is served from (e.g. GitHub Pages).
-    return new URL('.', document.baseURI).href;
+    // Reset emails bring the admin back to the sign-in page (under any sub-path).
+    return new URL('login', document.baseURI).href;
   }
 
   /** Runs an auth call against the client, mapping "no client" to a friendly result. */
@@ -121,22 +123,6 @@ export class SupabaseService implements OnDestroy {
         return { ok: false, message: 'Please confirm your email first, using the link we sent.' };
       }
       return { ok: false, message: describeAuthError(error) ?? GENERIC_LOGIN_ERROR };
-    });
-  }
-
-  signUp(email: string, password: string): Promise<AuthResult> {
-    return this.withClient(async (client) => {
-      const { data, error } = await client.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: this.redirectUrl() },
-      });
-      const safe = describeAuthError(error);
-      if (safe) return { ok: false, message: safe };
-      // Projects without email confirmation sign the new user straight in.
-      if (!error && data.session)
-        return { ok: true, message: "Account created. You're signed in." };
-      return { ok: true, message: GENERIC_SIGNUP_MESSAGE };
     });
   }
 
@@ -163,6 +149,11 @@ export class SupabaseService implements OnDestroy {
       this.recoveringPassword.set(false);
       return { ok: true, message: 'Password updated.' };
     });
+  }
+
+  /** The current access token, for calling the admin API. */
+  accessToken(): string | null {
+    return this.session()?.access_token ?? null;
   }
 
   async signOut(): Promise<void> {

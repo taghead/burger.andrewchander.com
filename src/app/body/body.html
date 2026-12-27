@@ -1,27 +1,31 @@
 <main class="main">
   <h1>Burger Time?</h1>
 
-  @let clips = current();
-  @if (clips[0]; as clip) {
-    <div class="player">
-      <!-- Only the iframe is keyed by clip, so the button below keeps keyboard focus. -->
-      @for (c of clips; track c.id) {
-        <iframe
-          [src]="c.src"
-          [title]="c.title"
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          referrerpolicy="strict-origin-when-cross-origin"
-          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
-        ></iframe>
+  @let playing = current();
+  @if (playing[0]; as clip) {
+    <!-- Only the player is keyed by clip, so the button below keeps keyboard focus. -->
+    @for (c of playing; track c.id) {
+      @if (c.kind === 'youtube') {
+        <div class="player">
+          <iframe
+            [src]="c.embed"
+            [title]="c.title"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            referrerpolicy="strict-origin-when-cross-origin"
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+          ></iframe>
+        </div>
+      } @else {
+        <app-archived-player [clip]="c" />
       }
-    </div>
+    }
 
     <p class="now-playing" aria-live="polite">
-      Currently consuming burger {{ index() + 1 }} out of {{ total }}:
+      Currently consuming burger {{ index() + 1 }} out of {{ total() }}:
       <span class="title">{{ clip.title }}</span>
     </p>
 
-    @if (total > 1) {
+    @if (total() > 1) {
       <button class="consume" mat-fab extended type="button" (click)="consumeAnother()">
         Consume another <span aria-hidden="true">🍔</span>
       </button>

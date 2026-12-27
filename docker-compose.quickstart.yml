@@ -1,0 +1,31 @@
+# Quick start: just the site, one container, nothing else to set up.
+#
+#   docker compose -f docker-compose.quickstart.yml up -d
+#   open http://localhost:8080
+#
+# Plays the built-in playlist. There's no admin area or uploads in this mode
+# (/login says so): for those, use the full stack in docker-compose.yml (./setup.sh).
+
+name: burger-quickstart
+
+services:
+  burger:
+    image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
+    build: . # used if the image can't be pulled
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080" # drop "127.0.0.1:" to allow other machines
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 100
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

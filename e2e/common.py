@@ -7,7 +7,13 @@ ads, consent screens and bot checks. The stand-in deliberately logs an error and
 throws, so the tests also prove that third-party noise is ignored.
 """
 
+import os, traceback
+from contextlib import asynccontextmanager
+
 YOUTUBE = "https://www.youtube-nocookie.com/**"
+# When set (CI does), screenshots of every open page are saved here on failure.
+SCREENSHOT_DIR = os.environ.get("SCREENSHOT_DIR")
+_pages = []
 YOUTUBE_STUB = """<!doctype html><html><head><title>YouTube stand-in</title></head>
 <body style="margin:0;background:#000;color:#fff;font:14px sans-serif">
 <p>YouTube stand-in for tests</p>
@@ -35,7 +41,37 @@ async def new_page(browser, **context_options):
     context = await browser.new_context(**context_options)
     await stub_youtube(context)
     await context.add_init_script(CSP_LISTENER)
-    return await context.new_page()
+    page = await context.new_page()
+    _pages.append(page)
+    return page
+
+
+async def screenshots(prefix):
+    """Saves a full-page screenshot of every page opened with new_page()."""
+    if not SCREENSHOT_DIR:
+        return
+    os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+    for i, page in enumerate(_pages):
+        if page.is_closed():
+            continue
+        path = os.path.join(SCREENSHOT_DIR, f"{prefix}-{i}.png")
+        try:
+            await page.screenshot(path=path, full_page=True, timeout=5000)
+            print(f"screenshot: {path} ({page.url})")
+        except Exception as err:  # noqa: BLE001 - best effort while already failing
+            print(f"screenshot failed for {page.url}: {err}")
+
+
+@asynccontextmanager
+async def failure_shots(prefix):
+    """Wrap a test's browser work: on a crash, print where and keep screenshots."""
+    try:
+        yield
+    except BaseException:
+        print(f"FAIL {prefix}: the test crashed:")
+        traceback.print_exc()
+        await screenshots(prefix)
+        raise
 
 
 def watch_problems(page, base, problems):

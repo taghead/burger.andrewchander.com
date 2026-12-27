@@ -1,6 +1,6 @@
 {
   "name": "burger",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Consume the borgor: random burger clips. Hand-made in 2021 by Andrew (taghead), modernised with AI assistance in 2026.",
   "author": "Andrew (taghead)",
   "license": "ISC",
@@ -24,6 +24,7 @@
     "docker:up": "docker compose up -d",
     "lint": "ng lint && eslint scripts",
     "e2e": "python3 e2e/test_site.py && python3 e2e/test_auth.py",
+    "e2e:admin": "python3 e2e/test_admin.py",
     "test:coverage": "ng test --watch=false --coverage",
     "validate": "node scripts/validate.mjs",
     "test:scripts": "node --test scripts/scripts.test.mjs",
@@ -37,6 +38,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/material": "^22.3.2",
     "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.4",
     "@fontsource/roboto": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "rxjs": "~7.8.0",

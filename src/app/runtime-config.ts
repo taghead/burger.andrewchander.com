@@ -91,7 +91,11 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
     return DISABLED_CONFIG;
   }
   const record = raw as Record<string, unknown>;
-  const supabaseUrl = parseSupabaseUrl(record['supabaseUrl']);
+  // "same-origin": the self-hosted auth server, served by this site under /login.
+  const supabaseUrl =
+    record['supabaseUrl'] === 'same-origin'
+      ? new URL('login', document.baseURI).href
+      : parseSupabaseUrl(record['supabaseUrl']);
   const key = record['supabaseAnonKey'];
   if (!supabaseUrl || !isPublicKey(key)) {
     if (record['supabaseAnonKey']) {

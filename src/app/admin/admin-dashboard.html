@@ -1,0 +1,169 @@
+<header class="bar">
+  <div>
+    <h1>Burger admin</h1>
+    <p class="who">Signed in as {{ email() }}</p>
+  </div>
+  <div class="actions">
+    <a mat-stroked-button routerLink="/">View the site</a>
+    <button mat-flat-button type="button" (click)="signOut.emit()">Sign out</button>
+  </div>
+</header>
+
+<section class="card" aria-labelledby="add-yt">
+  <h2 id="add-yt">Add a YouTube video</h2>
+  <form [formGroup]="yt" (ngSubmit)="addYouTube()" novalidate>
+    <div class="row">
+      <mat-form-field class="grow">
+        <mat-label>YouTube link or video ID</mat-label>
+        <input
+          matInput
+          formControlName="url"
+          inputmode="url"
+          spellcheck="false"
+          autocomplete="off"
+          required
+          (blur)="yt.controls.title.value || lookup()"
+        />
+        <mat-hint>Watch, youtu.be, Shorts and embed links all work.</mat-hint>
+        <mat-error>Paste a YouTube link.</mat-error>
+      </mat-form-field>
+      <button mat-stroked-button type="button" (click)="lookup()" [disabled]="ytBusy()">
+        Look up title
+      </button>
+    </div>
+    <mat-form-field>
+      <mat-label>Title</mat-label>
+      <input matInput formControlName="title" maxlength="200" />
+      <mat-hint>Leave empty to use the video's own title.</mat-hint>
+      <mat-error>Up to 200 characters, without &lt; or &gt;.</mat-error>
+    </mat-form-field>
+    <mat-checkbox formControlName="visible">Show on the site</mat-checkbox>
+    @if (ytNotice(); as n) {
+      <p class="message" [class.error]="!n.ok" role="status">{{ n.text }}</p>
+    }
+    <div class="actions">
+      <button mat-flat-button type="submit" [disabled]="ytBusy()">Add video</button>
+    </div>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="upload">
+  <h2 id="upload">Upload a video</h2>
+  <p class="hint">
+    For clips that are no longer online. Fill in where it came from if you know: a clip that was on
+    YouTube plays in a YouTube-style frame, marked as an archived copy, with a link to the original.
+  </p>
+  <form [formGroup]="up" (ngSubmit)="upload(fileInput)" novalidate>
+    <label class="file">
+      <span>Video file (MP4, WebM, MOV or Ogg)</span>
+      <input
+        #fileInput
+        type="file"
+        [accept]="accept"
+        (change)="pickFile($event)"
+        [disabled]="progress() !== null"
+      />
+    </label>
+    @if (file(); as f) {
+      <p class="hint">{{ f.name }} · {{ size(f.size) }}</p>
+    }
+    <mat-form-field>
+      <mat-label>Title</mat-label>
+      <input matInput formControlName="title" maxlength="200" required />
+      <mat-error>Give it a title (up to 200 characters, without &lt; or &gt;).</mat-error>
+    </mat-form-field>
+    <mat-checkbox formControlName="visible">Show on the site</mat-checkbox>
+    <app-source-fields [group]="up.controls.source" />
+    @if (progress() !== null) {
+      <mat-progress-bar mode="determinate" [value]="progress()" aria-label="Upload progress" />
+      <p class="hint" aria-live="polite">Uploading… {{ progress() }}%</p>
+    }
+    @if (upNotice(); as n) {
+      <p class="message" [class.error]="!n.ok" role="status">{{ n.text }}</p>
+    }
+    <div class="actions">
+      @if (progress() !== null) {
+        <button mat-stroked-button type="button" (click)="cancelUpload()">Cancel upload</button>
+      }
+      <button mat-flat-button type="submit" [disabled]="progress() !== null">Upload</button>
+    </div>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="library">
+  <div class="bar">
+    <h2 id="library">Library ({{ clips().length }})</h2>
+    <button mat-stroked-button type="button" (click)="refresh()" [disabled]="loading()">
+      Refresh
+    </button>
+  </div>
+  @if (listNotice(); as n) {
+    <p class="message" [class.error]="!n.ok" role="status">{{ n.text }}</p>
+  }
+  @if (loading() && !clips().length) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the library" />
+  }
+  <ul class="library">
+    @for (clip of clips(); track clip.id) {
+      <li [class.hidden]="!clip.visible">
+        @if (editing() === clip.id) {
+          <form [formGroup]="edit" (ngSubmit)="saveEdit(clip)" novalidate class="edit">
+            <mat-form-field>
+              <mat-label>Title</mat-label>
+              <input matInput formControlName="title" maxlength="200" required />
+              <mat-error>Up to 200 characters, without &lt; or &gt;.</mat-error>
+            </mat-form-field>
+            <app-source-fields
+              [group]="edit.controls.source"
+              legend="Source details"
+              [showPlatform]="clip.kind === 'upload'"
+            />
+            <div class="actions">
+              <button mat-stroked-button type="button" (click)="editing.set(null)">Cancel</button>
+              <button mat-flat-button type="submit">Save</button>
+            </div>
+          </form>
+        } @else {
+          <div class="info">
+            <span class="title">{{ clip.title }}</span>
+            <span class="meta">
+              {{ clip.kind === 'youtube' ? 'YouTube embed' : 'Uploaded file' }}
+              @if (clip.kind === 'upload') {
+                · {{ size(clip.sizeBytes) }}
+                @if (clip.source?.platform; as p) {
+                  · from {{ platformLabels[p] }}
+                }
+              }
+              @if (clip.source?.channel) {
+                · {{ clip.source?.channel }}
+              }
+              @if (clip.source?.url) {
+                ·
+                <a [href]="clip.source?.url" target="_blank" rel="noopener noreferrer">original</a>
+              }
+            </span>
+          </div>
+          <div class="controls">
+            <mat-slide-toggle [checked]="clip.visible" (change)="setVisible(clip, $event.checked)">
+              {{ clip.visible ? 'Shown' : 'Hidden' }}
+            </mat-slide-toggle>
+            <button mat-button type="button" (click)="startEdit(clip)">Edit</button>
+            <button
+              mat-button
+              type="button"
+              class="danger"
+              (click)="remove(clip)"
+              (blur)="confirmDelete() === clip.id && confirmDelete.set(null)"
+            >
+              {{ confirmDelete() === clip.id ? 'Really delete?' : 'Delete' }}
+            </button>
+          </div>
+        }
+      </li>
+    } @empty {
+      @if (!loading()) {
+        <li>No clips yet. Add one above.</li>
+      }
+    }
+  </ul>
+</section>

@@ -15,8 +15,19 @@ updates:
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
     open-pull-requests-limit: 10
 
+  - package-ecosystem: npm
+    directory: /api
+    schedule:
+      interval: weekly
+
   - package-ecosystem: docker
-    directory: /
+    directories: ['/', '/api']
+    schedule:
+      interval: weekly
+
+  # Image tags in the Compose files (postgres, supabase/auth, mailpit, busybox, caddy).
+  - package-ecosystem: docker-compose
+    directories: ['/', '/examples']
     schedule:
       interval: weekly
 

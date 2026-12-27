@@ -1,13 +1,17 @@
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from './app.routes';
 import { App } from './app';
 import { DISABLED_CONFIG, RUNTIME_CONFIG } from './runtime-config';
 
 describe('App', () => {
   async function render() {
     TestBed.configureTestingModule({
-      providers: [{ provide: RUNTIME_CONFIG, useValue: DISABLED_CONFIG }],
+      providers: [{ provide: RUNTIME_CONFIG, useValue: DISABLED_CONFIG }, provideRouter(routes)],
     });
     const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/');
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -36,5 +40,18 @@ describe('App', () => {
       'Color',
     ]);
     expect(buttons.slice(1).every((b) => b.disabled)).toBe(true);
+  });
+
+  it('serves the admin page at /login, and the player for unknown paths', async () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: RUNTIME_CONFIG, useValue: DISABLED_CONFIG }, provideRouter(routes)],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/login');
+    expect(harness.routeNativeElement?.textContent).toContain(
+      "Sign-in isn't set up on this server",
+    );
+    await harness.navigateByUrl('/no-such-page');
+    expect(harness.routeNativeElement?.querySelector('iframe')).not.toBeNull();
   });
 });

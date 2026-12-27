@@ -124,7 +124,54 @@ function check(name, errors) {
     if (!body.includes('security-headers.conf')) errors.push(`a location with add_header lacks the security headers: ${whole.split('{')[0].trim()}`);
   }
   if (!headers.includes("'nonce-$request_id'")) errors.push('CSP lost its nonce');
+  if (!conf.includes('include /tmp/runtime/app-locations.conf;')) errors.push('missing include /tmp/runtime/app-locations.conf');
+  if (!/map "\$request_method:\$uri" \$method_blocked/.test(conf)) errors.push('the write-method allow-list is gone');
   check('nginx config and security headers', errors);
+}
+
+// ---- Optional services: API + local auth wiring ----
+{
+  const api = await read('docker/api.conf');
+  const auth = await read('docker/local-auth.conf');
+  const headers = await read('docker/security-headers.conf');
+  const errors = [];
+  // Angular's build puts fonts in /media/, so uploads must never be served from there.
+  if (/location[^{]*\/media\//.test(api)) errors.push('uploads must not be served under /media/ (Angular uses it)');
+  const uploads = api.match(/location ~ "\^\/uploads\/\(([^"]+)\)\$"/);
+  if (!uploads || !uploads[1].includes('[0-9a-f]{8}-')) errors.push('uploads must only match <uuid>.<ext> names');
+  if (!/location \^~ \/login\/auth\/v1\/admin \{\s*return 404;/.test(auth)) errors.push("the auth server's admin API must stay blocked");
+  if (!headers.includes("media-src 'self'")) errors.push("CSP needs media-src 'self' for uploads");
+  check('API, uploads and local auth locations', errors);
+}
+
+// ---- Compose: secrets stay where they belong ----
+{
+  const compose = await read('docker-compose.yml');
+  const service = (name) => compose.match(new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|\\n[a-z]|$)`))?.[1] ?? '';
+  const errors = [];
+  const apiSvc = service('api');
+  if (!apiSvc) errors.push('no api service');
+  if (/- secrets:/.test(apiSvc)) errors.push('the api service must not mount the secrets volume (it holds the JWT key)');
+  if (/JWT_SECRET/.test(apiSvc)) errors.push('the api service must not get the JWT secret');
+  if (!/profiles: \["setup"\]/.test(service('setup'))) errors.push('the setup service must stay behind the "setup" profile');
+  if (!/GOTRUE_DISABLE_SIGNUP: "true"/.test(service('auth'))) errors.push('sign-ups must stay disabled');
+  for (const [name, body] of [['burger', service('burger')], ['mailpit', service('mailpit')]]) {
+    for (const port of body.matchAll(/- "([^"]+)"/g)) {
+      if (!port[1].startsWith('127.0.0.1:')) errors.push(`${name} publishes ${port[1]} beyond this machine (use 127.0.0.1:…)`);
+    }
+  }
+  check('docker-compose.yml keeps secrets and ports locked down', errors);
+}
+
+// ---- API package ----
+{
+  const pkg = JSON.parse(await read('api/package.json'));
+  const lock = JSON.parse(await read('api/package-lock.json'));
+  const errors = [];
+  for (const [dep, range] of Object.entries(pkg.dependencies ?? {})) {
+    if (lock.packages?.['']?.dependencies?.[dep] !== range) errors.push(`${dep} ${range} is not in api/package-lock.json`);
+  }
+  check('api/package-lock.json is in sync with api/package.json', errors);
 }
 
 for (const name of ok) console.log(`✓ ${name}`);

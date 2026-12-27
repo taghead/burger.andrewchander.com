@@ -1,11 +1,16 @@
-# Public HTTPS deployment: Caddy gets and renews a Let's Encrypt certificate and
-# forwards traffic to the burger container, which is never exposed directly.
+# Public HTTPS for the full stack: Caddy gets and renews a Let's Encrypt
+# certificate and is the only thing exposed to the internet.
 #
 #   1. Point your domain's DNS (A/AAAA record) at this server.
-#   2. echo "DOMAIN=burger.example.com" > .env     (plus SUPABASE_* if you want accounts)
-#   3. docker compose -f examples/docker-compose.https.yml up -d
+#   2. In .env:  DOMAIN=burger.example.com
+#                SITE_URL=https://burger.example.com   (links in password-reset emails)
+#                SMTP_HOST=… etc. so reset emails reach real inboxes (see .env.example)
+#   3. docker compose -f docker-compose.yml -f examples/docker-compose.https.yml up -d
+#   4. ./setup.sh   (creates your admin; it uses the same files when COMPOSE_FILE is set:
+#      export COMPOSE_FILE=docker-compose.yml:examples/docker-compose.https.yml)
 #
 # Ports 80 and 443 must be reachable from the internet for the certificate.
+# Optional: protect https://DOMAIN/login* with Cloudflare Zero Trust (Access).
 
 services:
   caddy:
@@ -20,51 +25,30 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     networks:
-      web:
+      edge:
         ipv4_address: 172.30.0.2
-    cap_drop:
-      - ALL
-    cap_add:
-      - NET_BIND_SERVICE
-    security_opt:
-      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
-      burger:
-        condition: service_healthy
+      burger: { condition: service_healthy }
 
   burger:
-    image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
-    build: .. # used if the image can't be pulled
-    restart: unless-stopped
-    # No published ports: only Caddy can reach it.
+    # Only Caddy can reach the site now.
+    ports: !reset []
     environment:
-      SUPABASE_URL: ${SUPABASE_URL:-}
-      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
       # Only Caddy's fixed address may set X-Forwarded-For, so rate limits and
       # logs see each visitor's real IP and nobody else can spoof it.
       TRUSTED_PROXIES: 172.30.0.2
-    networks:
-      - web
-    user: "101:101"
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,nodev,size=16m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 100
-    mem_limit: 128m
-    cpus: 0.5
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
-      interval: 30s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
+    networks: [default, edge]
+
+  mailpit:
+    # Not needed (and not exposed) once real SMTP is configured; kept for the
+    # default SMTP target. Remove its port so it isn't reachable at all.
+    ports: !reset []
 
 networks:
-  web:
+  edge:
     ipam:
       config:
         - subnet: 172.30.0.0/24

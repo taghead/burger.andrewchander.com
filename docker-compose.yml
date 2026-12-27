@@ -1,52 +1,52 @@
-# Example: run the published image with a locked-down container.
+# Full self-hosted stack: the site, the video library API, PostgreSQL, the auth
+# server (Supabase's open-source GoTrue) and Mailpit to catch emails.
 #
-#   cp .env.example .env    # optional, only if you want accounts (Supabase)
-#   docker compose up -d
-#   open http://localhost:8080
+#   git clone https://github.com/taghead/burger.andrewchander.com && cd burger.andrewchander.com
+#   ./setup.sh                 # starts everything and creates your admin account
 #
-# For a public site with HTTPS, use examples/docker-compose.https.yml instead
-# (Caddy with automatic certificates), or put your own reverse proxy in front.
+#   Site:     http://localhost:8080
+#   Admin:    http://localhost:8080/login   (protect /login* with Cloudflare Zero Trust)
+#   Emails:   http://localhost:8025         (password resets land here)
+#
+# Accounts use this local stack unless SUPABASE_URL / SUPABASE_ANON_KEY are set in
+# .env, in which case sign-in goes to your Supabase project instead.
+# Just want to try the site? docker-compose.quickstart.yml is a single container.
+
+name: burger
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
 
 services:
+  # ---------------- the website (nginx) ----------------
   burger:
-    # Published by .github/workflows/ci-cd.yml. Replace OWNER/REPO if you fork.
+    <<: *hardening
     image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
-    # Pulled from GHCR when published; in a checkout of this repo, Compose builds it
-    # locally instead if the pull fails. Force a local build: docker compose up -d --build
     build: .
-    container_name: burger
-    restart: unless-stopped
-
     ports:
-      # Bound to localhost only; your reverse proxy publishes it to the world.
-      - "127.0.0.1:8080:8080"
-
+      - "127.0.0.1:${PORT:-8080}:8080"
     environment:
-      # Leave both empty to run without accounts. Only ever use the anon /
-      # publishable key here: the container refuses to start with a service key.
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-      # If a reverse proxy sits in front, list its IP/CIDR so nginx uses each
-      # visitor's real IP for rate limits and logs (see examples/ for HTTPS).
+      # Local sign-in, used only when SUPABASE_URL is empty. Served under /login/auth/v1.
+      LOCAL_AUTH_URL: http://auth:9999
+      # Video library API: public playlist at /api/, admin at /login/api/.
+      API_URL: http://api:3000
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-
-    # --- Hardening ---
+    volumes:
+      - media:/srv/media:ro
     user: "101:101"
     read_only: true
     tmpfs:
-      - /tmp:rw,noexec,nosuid,nodev,size=16m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
     pids_limit: 100
-    mem_limit: 128m
-    cpus: 0.5
-    ulimits:
-      nofile:
-        soft: 4096
-        hard: 4096
-
+    mem_limit: 256m
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -54,8 +54,171 @@ services:
       retries: 3
       start_period: 5s
 
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+  # ---------------- video library API ----------------
+  api:
+    <<: *hardening
+    image: ${BURGER_API_IMAGE:-ghcr.io/taghead/burger.andrewchander.com/api:latest}
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      DB_HOST: db
+      DB_PASSWORD_FILE: /secrets/db_password
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      LOCAL_AUTH_URL: http://auth:9999
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
+    volumes:
+      - media:/data/media
+      - api-secrets:/secrets:ro # only its own database password
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    pids_limit: 100
+    mem_limit: 256m
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+
+  # ---------------- auth server (Supabase GoTrue) ----------------
+  auth:
+    <<: *hardening
+    image: supabase/auth:v2.200.0
+    command: ["auth", "-c", "/secrets/auth.env"]
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      PORT: "9999"
+      API_EXTERNAL_URL: ${SITE_URL:-http://localhost:8080}/login/auth/v1
+      GOTRUE_SITE_URL: ${SITE_URL:-http://localhost:8080}/login
+      GOTRUE_URI_ALLOW_LIST: ${SITE_URL:-http://localhost:8080}/**
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_NAMESPACE: auth
+      # Only admins sign in; setup.sh creates them. Nobody can sign up.
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      # Links in emails: GoTrue resolves these from the site's root, ignoring the
+      # path in API_EXTERNAL_URL, so they must spell out /login/auth/v1.
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /login/auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /login/auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_INVITE: /login/auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /login/auth/v1/verify
+      GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
+      # Email (password resets). Defaults to Mailpit; set SMTP_* in .env for real mail.
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-mailpit}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-1025}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_FROM:-noreply@burger.local}
+      GOTRUE_SMTP_SENDER_NAME: Burger
+      GOTRUE_LOG_LEVEL: info
+    volumes:
+      - secrets:/secrets:ro
+    read_only: true
+    pids_limit: 100
+    mem_limit: 256m
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9999/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+
+  # ---------------- PostgreSQL ----------------
+  db:
+    <<: *hardening
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: burger
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /secrets/postgres_password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - secrets:/secrets:ro
+      - ./docker/local-auth/init-db.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    # The entrypoint switches to the postgres user; these are the only powers it needs.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    pids_limit: 200
+    mem_limit: 512m
+    shm_size: 128m
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d burger"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------------- one-shot: random secrets on first start ----------------
+  secrets:
+    image: busybox:1.37
+    command: ["sh", "/init-secrets.sh"]
+    volumes:
+      - secrets:/secrets
+      - api-secrets:/api-secrets
+      - ./docker/local-auth/init-secrets.sh:/init-secrets.sh:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: none
+    restart: "no"
+
+  # ---------------- one-off: create or manage admins (used by setup.sh) ----------------
+  # docker compose --profile setup run --rm -T setup --email you@example.com  (password on stdin)
+  setup:
+    profiles: ["setup"]
+    image: ${BURGER_API_IMAGE:-ghcr.io/taghead/burger.andrewchander.com/api:latest}
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    entrypoint: ["node", "src/setup-admin.mjs"]
+    environment:
+      DB_HOST: db
+      DB_PASSWORD_FILE: /secrets/api_db_password
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      LOCAL_AUTH_URL: http://auth:9999
+      AUTH_JWT_SECRET_FILE: /secrets/jwt_secret # signs a 5-minute admin token for the auth server
+    volumes:
+      - secrets:/secrets:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+
+  # ---------------- Mailpit: catches emails, web UI on localhost:8025 ----------------
+  mailpit:
+    <<: *hardening
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_MAX_MESSAGES: "500"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    mem_limit: 128m
+
+volumes:
+  db-data:
+  media:
+  secrets:
+  api-secrets:

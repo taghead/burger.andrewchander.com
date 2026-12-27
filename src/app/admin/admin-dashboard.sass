@@ -1,0 +1,107 @@
+:host
+  display: flex
+  flex-direction: column
+  gap: 1.5rem
+  width: min(960px, 100%)
+  text-align: left
+
+.bar
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  justify-content: space-between
+  gap: 0.75rem
+  h1, h2
+    margin: 0
+
+.who
+  margin: 0.25rem 0 0
+  opacity: 0.8
+
+.card
+  padding: 1.5rem
+  border-radius: 16px
+  background: var(--mat-sys-surface-container, #2b2b2b)
+  color: var(--mat-sys-on-surface, #fff)
+  h2
+    margin: 0 0 1rem
+    font-size: 1.25rem
+
+form
+  display: flex
+  flex-direction: column
+  gap: 0.25rem
+
+.row
+  display: flex
+  flex-wrap: wrap
+  align-items: flex-start
+  gap: 0.75rem
+  .grow
+    flex: 1 1 280px
+  button
+    margin-top: 0.5rem
+
+mat-form-field
+  width: 100%
+
+.file
+  display: flex
+  flex-direction: column
+  gap: 0.4rem
+  margin-bottom: 0.75rem
+  input
+    color: inherit
+
+.actions
+  display: flex
+  flex-wrap: wrap
+  justify-content: flex-end
+  gap: 0.5rem
+  margin-top: 0.5rem
+
+.message
+  margin: 0.25rem 0
+  &.error
+    color: var(--mat-sys-error, #ffb4ab)
+
+.hint
+  margin: 0 0 0.75rem
+  font-size: 0.85rem
+  opacity: 0.8
+
+.library
+  list-style: none
+  margin: 0
+  padding: 0
+  li
+    display: flex
+    flex-wrap: wrap
+    align-items: center
+    justify-content: space-between
+    gap: 0.5rem 1rem
+    padding: 0.75rem 0
+    border-top: 1px solid var(--mat-sys-outline-variant, #444)
+    &.hidden .title
+      opacity: 0.6
+  .info
+    display: flex
+    flex-direction: column
+    min-width: 0
+    flex: 1 1 300px
+  .title
+    font-weight: 500
+    overflow-wrap: anywhere
+  .meta
+    font-size: 0.85rem
+    opacity: 0.8
+    a
+      color: inherit
+  .controls
+    display: flex
+    align-items: center
+    gap: 0.25rem
+  .danger
+    color: var(--mat-sys-error, #ffb4ab)
+  .edit
+    flex: 1 1 100%

@@ -8,6 +8,13 @@ SUPABASE_URL="${SUPABASE_URL:-}"
 SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}"
 # Comma/space separated IPs or CIDRs of reverse proxies allowed to set X-Forwarded-For.
 TRUSTED_PROXIES="${TRUSTED_PROXIES:-}"
+# Optional self-hosted services (docker-compose.yml): the local auth server, used
+# only when SUPABASE_URL is empty, and the video library API.
+LOCAL_AUTH_URL="${LOCAL_AUTH_URL:-}"
+API_URL="${API_URL:-}"
+MAX_UPLOAD_MB="${MAX_UPLOAD_MB:-500}"
+# Docker's embedded DNS, so upstream containers may start after nginx.
+NGINX_RESOLVER="${NGINX_RESOLVER:-127.0.0.11}"
 
 fail() {
   echo "burger: $*" >&2
@@ -70,18 +77,66 @@ real_ip_recursive on;
 "
 fi
 
+upstream_ok() { printf '%s' "$1" | grep -Eq '^http://[A-Za-z0-9.-]{1,253}:[0-9]{1,5}$'; }
+[ -z "$LOCAL_AUTH_URL" ] || upstream_ok "$LOCAL_AUTH_URL" || fail "LOCAL_AUTH_URL must look like http://host:port"
+[ -z "$API_URL" ] || upstream_ok "$API_URL" || fail "API_URL must look like http://host:port"
+printf '%s' "$MAX_UPLOAD_MB" | grep -Eq '^[1-9][0-9]{0,4}$' || fail "MAX_UPLOAD_MB must be a whole number of megabytes"
+printf '%s' "$NGINX_RESOLVER" | grep -Eq '^[0-9a-fA-F.:]{2,45}$' || fail "NGINX_RESOLVER must be an IP address"
+
+# Hosted Supabase wins; otherwise the local auth server (same origin, under /login).
+local_auth=""
+if [ -z "$connect" ] && [ -n "$LOCAL_AUTH_URL" ]; then
+  local_auth="$LOCAL_AUTH_URL"
+fi
+
 # Values were validated above, so they cannot break out of JSON or nginx syntax.
-printf '{"supabaseUrl":"%s","supabaseAnonKey":"%s"}\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" \
-  > "$RUNTIME_DIR/config.json"
-# shellcheck disable=SC2016  # $supabase_connect is an nginx variable, not a shell one
-printf 'set $supabase_connect "%s";\n' "$connect" > "$RUNTIME_DIR/nginx-vars.conf"
+if [ -n "$local_auth" ]; then
+  # "same-origin" tells the app to use /login/auth/v1 on this site. The local auth
+  # server doesn't check API keys, so the key is only a placeholder.
+  printf '{"supabaseUrl":"same-origin","supabaseAnonKey":"local-auth-no-key-needed"}\n' > "$RUNTIME_DIR/config.json"
+else
+  printf '{"supabaseUrl":"%s","supabaseAnonKey":"%s"}\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" \
+    > "$RUNTIME_DIR/config.json"
+fi
+
+admin_writes_off=1
+[ -n "$local_auth$API_URL" ] && admin_writes_off=0
+# shellcheck disable=SC2016  # these are nginx variables, not shell ones
+{
+  printf 'set $supabase_connect "%s";\n' "$connect"
+  printf 'set $admin_writes_off "%s";\n' "$admin_writes_off"
+  printf 'set $auth_upstream "%s";\n' "$local_auth"
+  printf 'set $api_upstream "%s";\n' "$API_URL"
+} > "$RUNTIME_DIR/nginx-vars.conf"
 printf '%s' "$realip" > "$RUNTIME_DIR/realip.conf"
 
+# Locations for the optional services (empty file when they are off).
+{
+  if [ -n "$local_auth$API_URL" ]; then
+    printf 'resolver %s valid=10s ipv6=off;\nresolver_timeout 5s;\n' "$NGINX_RESOLVER"
+  fi
+  # When a service is off, its paths answer 404 instead of falling through to the
+  # app's index.html (which would look like a working endpoint to scripts).
+  if [ -n "$local_auth" ]; then
+    sed 's/^/    /' /etc/nginx/snippets/local-auth.conf
+  else
+    printf '    location ^~ /login/auth/v1/ { return 404; }\n'
+  fi
+  if [ -n "$API_URL" ]; then
+    sed -e 's/^/    /' -e "s/__MAX_UPLOAD_MB__/$((MAX_UPLOAD_MB + 1))/" /etc/nginx/snippets/api.conf
+  else
+    printf '    location ^~ /api/ { return 404; }\n    location ^~ /login/api/ { return 404; }\n    location ^~ /uploads/ { return 404; }\n'
+  fi
+} > "$RUNTIME_DIR/app-locations.conf"
+
 if [ -n "$connect" ]; then
-  echo "burger: accounts enabled for $SUPABASE_URL"
+  echo "burger: sign-in via Supabase at $SUPABASE_URL"
+elif [ -n "$local_auth" ]; then
+  echo "burger: sign-in via the local auth server ($local_auth) at /login/auth/v1"
 else
-  echo "burger: accounts disabled (no Supabase configured)"
+  echo "burger: sign-in disabled"
 fi
+[ -z "$API_URL" ] || echo "burger: video library API at $API_URL (uploads up to ${MAX_UPLOAD_MB} MB)"
 
 if [ -n "$realip" ]; then
   echo "burger: trusting X-Forwarded-For from: $TRUSTED_PROXIES"

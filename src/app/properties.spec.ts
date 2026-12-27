@@ -4,7 +4,7 @@
  */
 import fc from 'fast-check';
 import { FormControl } from '@angular/forms';
-import { MAX_PASSWORD_BYTES, maxUtf8Bytes } from './login-dialog/login-dialog';
+import { MAX_PASSWORD_BYTES, maxUtf8Bytes } from './admin/password-rules';
 import { isPublicKey, parseRuntimeConfig, parseSupabaseUrl } from './runtime-config';
 import { isChunkLoadError } from './stale-deploy';
 import { EMBED_ORIGIN, VIDEO_ID_PATTERN, embedUrl, nextIndex } from './videos';

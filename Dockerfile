@@ -42,6 +42,7 @@ RUN apk upgrade --no-cache \
 
 COPY --chmod=0644 docker/nginx.conf            /etc/nginx/nginx.conf
 COPY --chmod=0644 docker/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY --chmod=0644 docker/proxy.conf docker/local-auth.conf docker/api.conf /etc/nginx/snippets/
 COPY --chmod=0755 docker/entrypoint.sh         /usr/local/bin/burger-entrypoint
 # Site files are owned by root and read-only to the nginx user.
 COPY --from=build /app/dist/burger/ /usr/share/nginx/html/

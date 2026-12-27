@@ -4,21 +4,12 @@
       <app-icon name="menu" />
     </button>
 
-    <div class="brand">
+    <a class="brand" routerLink="/">
       <small>Welcome to</small>
       <span class="headline">{{ titleSubText }} <span aria-hidden="true">🍔</span></span>
       <small class="host">hosted on {{ host }}</small>
-    </div>
+    </a>
 
-    @if (supabase.enabled) {
-      <button mat-flat-button type="button" (click)="onAuthClick()" [disabled]="opening()">
-        {{ authLabel() }}
-      </button>
-      @if (loadError()) {
-        <span class="load-error" role="alert">Couldn't load sign-in. Check your connection.</span>
-      }
-    } @else {
-      <span class="spacer" aria-hidden="true"></span>
-    }
+    <span class="spacer" aria-hidden="true"></span>
   </mat-toolbar>
 </header>

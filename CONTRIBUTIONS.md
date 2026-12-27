@@ -27,12 +27,23 @@ npm test
 npm run test:scripts
 npm run build
 npm run check:videos     # if you touched src/app/videos.json
+(cd api && npm ci && npm test)   # TEST_DATABASE_URL=postgres://postgres:…@127.0.0.1:5432/postgres for the DB tests
 ```
 
 To run the browser tests, serve a build (for example with `docker compose up` or
 `docker run` using `SUPABASE_URL=http://localhost:54321` and any anon-style key), start the
 fake auth server with `python3 e2e/mock_gotrue.py`, then run `npm run e2e`
 (needs `pip install -r e2e/requirements.txt && playwright install chromium`).
+
+For the admin tests, start the full stack and create an admin, then run them against it:
+
+```bash
+./setup.sh --email admin@example.com
+BASE_URL=http://localhost:8080 ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='…' \
+  python3 e2e/test_admin.py     # add RESET_PASSWORD='…' to also test a real reset via Mailpit
+```
+
+Set `SCREENSHOT_DIR=/tmp/shots` to keep screenshots when a browser test fails.
 
 ## Requesting an issue
 

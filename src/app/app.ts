@@ -1,14 +1,14 @@
 import { Component } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { Body } from './body/body';
+import { RouterOutlet } from '@angular/router';
 import { Footer } from './footer/footer';
 import { Header } from './header/header';
 import { Icon, IconName } from './icon/icon';
 
 @Component({
   selector: 'app-root',
-  imports: [MatSidenavModule, MatButtonModule, Icon, Header, Body, Footer],
+  imports: [MatSidenavModule, MatButtonModule, RouterOutlet, Icon, Header, Footer],
   templateUrl: './app.html',
   styleUrl: './app.sass',
 })

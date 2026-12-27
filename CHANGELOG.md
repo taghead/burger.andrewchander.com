@@ -11,6 +11,61 @@ From **December 2026**, the site was modernised with an AI assistant (Claude, by
 Anthropic), working from the original code and Andrew's direction. Those commits are
 authored as "Claude". The idea, the look and the original code are human-made.
 
+## 2.4.0 — 2026-12-27 (AI-assisted)
+
+**Admin area at `/login`**
+- A self-hosted admin area: add YouTube videos by link (title and channel fill in by
+  themselves), upload videos that are no longer online with optional source details
+  (platform, original link, title, channel, date, notes), and hide, edit or delete clips.
+- Uploads whose source was YouTube play in a YouTube-style player (title bar, channel,
+  red progress bar, keyboard shortcuts) marked "Archived copy, originally on YouTube" with a
+  link to the original. Other uploads use a plain player with the same note. No YouTube
+  branding is used.
+- Everything sign-in related lives under `/login` (the page, the auth server at
+  `/login/auth/v1`, the admin API at `/login/api`), so that one path can be put behind
+  Cloudflare Zero Trust or another SSO proxy. The public Login button and sign-up are gone.
+
+**Self-hosted backend in Docker Compose**
+- `docker-compose.yml` is now the full stack: the site, a small Node API (`api/`),
+  PostgreSQL, Supabase's open-source auth server (GoTrue) and Mailpit for reset emails. It's
+  used whenever `SUPABASE_URL` isn't set; with it set, sign-in goes to that project instead.
+- `setup.sh` starts the stack, waits for it to be healthy and creates or updates an admin
+  (password typed hidden and passed on stdin). It also lists and removes admins.
+- `docker-compose.quickstart.yml`: just the site in one container.
+- `examples/docker-compose.https.yml` now layers Caddy over the full stack.
+- A second image, `ghcr.io/taghead/burger.andrewchander.com/api`, is built, tested and
+  published by CI alongside the site.
+
+**Security**
+- Secrets (database passwords, JWT signing key) are random, generated on first start into a
+  volume. The API gets only its own database password, in a separate volume; only the auth
+  server and the one-off `setup` container see the signing key.
+- Separate least-privilege database roles for the auth server and the API.
+- Uploads are identified by their contents, capped while streaming, stored under random
+  names, served only by an exact UUID pattern with a video type, and cleaned up on failure
+  or restart.
+- nginx allows writes only to the two `/login` services, with tighter rate limits there,
+  blocks the auth server's admin endpoints, and returns 404 (not the app) for switched-off
+  services.
+
+**Fixed along the way**
+- Dates from PostgreSQL came back a day early in some timezones (found by running the API
+  tests in three timezones).
+- Uploads were first planned under `/media/`, which is where Angular puts its fonts (found
+  by the browser walkthrough); they're served from `/uploads/` instead.
+- Password-reset links skipped the `/login/auth/v1` prefix (found by the end-to-end reset
+  test through Mailpit).
+
+**Tests and CI**
+- API tests: unit tests for all validation, and integration tests against a real
+  PostgreSQL (auth rules, uploads, size limits, fake files, edits, deletes).
+- `e2e/test_admin.py` runs against the full Compose stack in CI: sign-in, YouTube add,
+  upload, playback in the YouTube-style player, edit/hide/delete, accessibility, and a real
+  password reset through Mailpit. `test_auth.py` was rewritten for `/login`.
+- Easier-to-debug CI failures: container logs are printed when a browser test fails, and
+  screenshots of every open page are attached to the run.
+- `npm run validate` also checks the API, upload and Compose security wiring.
+
 ## 2.3.0 — 2026-12-27 (AI-assisted)
 
 **CI/CD**

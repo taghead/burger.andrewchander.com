@@ -1,0 +1,7 @@
+# Build context for api/Dockerfile (the repo root): only what it copies.
+**
+!api/package.json
+!api/package-lock.json
+!api/src/**
+!api/migrations/**
+!src/app/videos.json

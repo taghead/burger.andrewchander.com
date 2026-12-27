@@ -1,6 +1,8 @@
 # CI/CD on GitHub Actions (free for public repositories).
 #
-#   test ──┬── image ─────────────── publishes ghcr.io/<owner>/<repo> (:latest, :1.2.3, :sha-…)
+#   test ──┬── image ─────────────── publishes ghcr.io/<owner>/<repo>      (the site)
+#          │                         and       ghcr.io/<owner>/<repo>/api  (the video library API)
+#          │                         tags: :latest, :1.2.3, :1.2, :sha-…
 #          └── pages ── pages-deploy  publishes the site to GitHub Pages
 #
 # Everything runs on pull requests too, but nothing is published from them.
@@ -28,6 +30,16 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    services:
+      # Throwaway database for the API's integration tests (never published).
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,7 +51,9 @@ jobs:
           cache: npm
 
       - name: Install (no install scripts)
-        run: npm ci --ignore-scripts
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix api
 
       - name: Validate data and config files
         run: npm run validate
@@ -51,18 +65,33 @@ jobs:
         run: |
           python3 -m venv /tmp/lint
           /tmp/lint/bin/pip install --quiet -r .github/lint-requirements.txt
-          /tmp/lint/bin/hadolint Dockerfile
-          shellcheck -s sh docker/entrypoint.sh
+          /tmp/lint/bin/hadolint Dockerfile api/Dockerfile
+          shellcheck -s sh docker/entrypoint.sh docker/local-auth/init-secrets.sh docker/local-auth/init-db.sh
+          shellcheck setup.sh
           /tmp/lint/bin/actionlint
 
+      - name: Validate the Compose files
+        run: |
+          docker compose config -q
+          docker compose --profile setup config -q
+          docker compose -f docker-compose.quickstart.yml config -q
+          DOMAIN=ci.example docker compose -f docker-compose.yml -f examples/docker-compose.https.yml config -q
+
       - name: Audit runtime dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm audit --omit=dev --audit-level=high --prefix api
 
       - name: Unit and property-based tests
         run: npm test
 
       - name: Script tests (Pages build, clip check, validation)
         run: npm run test:scripts
+
+      - name: API tests (unit + integration against PostgreSQL)
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci-only-not-a-secret@127.0.0.1:5432/postgres
+        run: npm test --prefix api
 
       - name: Production build
         run: npm run build
@@ -80,8 +109,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Image name (lowercase, as GHCR requires)
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Image names (lowercase, as GHCR requires)
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "API_IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/api" >> "$GITHUB_ENV"
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -95,6 +126,17 @@ jobs:
           tags: burger:smoke
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Build the API for testing
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: api/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: burger-api:smoke
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
 
       - name: Smoke test (hardened runtime)
         run: |
@@ -111,6 +153,10 @@ jobs:
           if echo "$headers" | grep -qi '^server: nginx/'; then echo 'nginx version leaked' >&2; exit 1; fi
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/)" = 405
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/.env)" = 404
+          # Without the API and local auth, their paths answer 404 (not the app's HTML).
+          for path in /api/videos /login/api/me /login/auth/v1/health /uploads/x.mp4; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path")" = 404
+          done
           test "$(docker exec smoke id -u)" = 101
           curl -fsS http://127.0.0.1:8080/ | grep -q '<app-root'
           docker rm -f smoke
@@ -134,9 +180,13 @@ jobs:
       - name: Install axe-core for accessibility checks
         run: npm ci --ignore-scripts
 
-      - name: Browser tests (site + accounts against a fake Supabase)
+      - name: Browser tests (site + /login against a fake Supabase)
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
         run: |
           set -eu
+          # On any failure, show what the container logged.
+          trap 'echo "::group::container logs"; docker logs e2e 2>&1 | tail -n 200; echo "::endgroup::"' ERR
           python3 -m venv .venv
           .venv/bin/pip install --quiet -r e2e/requirements.txt
           .venv/bin/playwright install --with-deps chromium
@@ -152,6 +202,52 @@ jobs:
           .venv/bin/python e2e/test_site.py
           .venv/bin/python e2e/test_auth.py
           docker rm -f e2e
+
+      - name: Full stack test (docker compose + setup + admin area)
+        env:
+          BURGER_IMAGE: burger:smoke
+          BURGER_API_IMAGE: burger-api:smoke
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+        run: |
+          set -eu
+          trap 'echo "::group::docker compose ps"; docker compose ps -a; echo "::endgroup::"
+                echo "::group::docker compose logs"; docker compose logs --no-color --tail 200; echo "::endgroup::"' ERR
+          docker compose up -d --no-build
+          for _ in $(seq 1 90); do
+            ok=1
+            for svc in db auth api burger; do
+              state=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")" 2>/dev/null || echo missing)
+              [ "$state" = healthy ] || ok=0
+            done
+            [ "$ok" = 1 ] && break
+            sleep 2
+          done
+          [ "$ok" = 1 ] || { echo "stack did not become healthy" >&2; false; }
+
+          # Create the admin exactly as setup.sh does (password on stdin).
+          password="$(openssl rand -hex 16)"
+          printf '%s\n' "$password" | docker compose --profile setup run --rm --no-deps -T setup --email admin@example.com
+          docker compose --profile setup run --rm --no-deps -T setup --list | grep -q admin@example.com
+
+          BASE_URL=http://localhost:8080 .venv/bin/python e2e/test_site.py
+          BASE_URL=http://localhost:8080 ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD="$password" \
+            RESET_PASSWORD="$(openssl rand -hex 16)" MAILPIT_URL=http://localhost:8025 \
+            .venv/bin/python e2e/test_admin.py
+
+          # The API container never sees the JWT signing key.
+          if docker compose exec -T api ls /secrets/jwt_secret 2>/dev/null; then
+            echo "the API can read the JWT secret" >&2; false
+          fi
+          docker compose down -v
+
+      - name: Keep screenshots of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots-${{ github.job }}
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
@@ -193,6 +289,41 @@ jobs:
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: API image metadata
+        id: api-meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.API_IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+            type=ref,event=pr
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push the API (amd64 + arm64)
+        id: api-push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: api/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.api-meta.outputs.tags }}
+          labels: ${{ steps.api-meta.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+          provenance: mode=max
+          sbom: true
+
+      - name: Attest API build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.API_IMAGE }}
+          subject-digest: ${{ steps.api-push.outputs.digest }}
           push-to-registry: true
 
   # ---------------- GitHub Pages ----------------
@@ -242,6 +373,8 @@ jobs:
           npm run build -- --base-href "$base"
 
       - name: Browser tests of the Pages build (against a fake Supabase)
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
         run: |
           set -eu
           b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
@@ -257,6 +390,15 @@ jobs:
           base_url="http://127.0.0.1:8090${BASE_PATH%/}"
           EXPECT_ACCOUNTS=1 BASE_URL="$base_url" .venv/bin/python e2e/test_pages.py
           BASE_URL="$base_url" .venv/bin/python e2e/test_auth.py
+
+      - name: Keep screenshots of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots-${{ github.job }}
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Finish the Pages site (real settings from repository variables)
         env:
