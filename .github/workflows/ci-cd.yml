@@ -1,11 +1,12 @@
-# Tests the app, then builds a multi-arch image, smoke-tests it and publishes it
-# to GitHub Container Registry (free for public repositories):
-#   ghcr.io/<owner>/<repo>:latest     (default branch)
-#   ghcr.io/<owner>/<repo>:1.2.3      (tags like v1.2.3)
-#   ghcr.io/<owner>/<repo>:sha-abc123 (every push)
+# CI/CD on GitHub Actions (free for public repositories).
+#
+#   test ──┬── image ─────────────── publishes ghcr.io/<owner>/<repo> (:latest, :1.2.3, :sha-…)
+#          └── pages ── pages-deploy  publishes the site to GitHub Pages
+#
+# Everything runs on pull requests too, but nothing is published from them.
 # Third-party actions are pinned to full commit SHAs; Dependabot keeps them current.
 
-name: CI & Docker image
+name: CI/CD
 
 on:
   push:
@@ -40,7 +41,10 @@ jobs:
       - name: Install (no install scripts)
         run: npm ci --ignore-scripts
 
-      - name: Lint (TypeScript + templates)
+      - name: Validate data and config files
+        run: npm run validate
+
+      - name: Lint (TypeScript, templates, scripts)
         run: npm run lint
 
       - name: Lint (Dockerfile, shell, workflows)
@@ -54,8 +58,11 @@ jobs:
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
 
-      - name: Unit tests
+      - name: Unit and property-based tests
         run: npm test
+
+      - name: Script tests (Pages build, clip check, validation)
+        run: npm run test:scripts
 
       - name: Production build
         run: npm run build
@@ -187,3 +194,94 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+  # ---------------- GitHub Pages ----------------
+  pages:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      enabled: ${{ steps.enabled.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is GitHub Pages switched on?
+        id: enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null); then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            if [ "$source" != "workflow" ]; then
+              echo "::warning::GitHub Pages source is '$source'. Set Settings > Pages > Source to 'GitHub Actions'."
+            fi
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is off, so the site is built and tested but not deployed. Turn it on in Settings > Pages > Source: GitHub Actions."
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install (no install scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Build for Pages
+        env:
+          PAGES_CNAME: ${{ vars.PAGES_CNAME }}
+        run: |
+          # With a custom domain the site lives at "/", otherwise at "/<repo>/".
+          if [ -n "$PAGES_CNAME" ]; then base="/"; else base="/${GITHUB_REPOSITORY#*/}/"; fi
+          echo "BASE_PATH=$base" >> "$GITHUB_ENV"
+          npm run build -- --base-href "$base"
+
+      - name: Browser tests of the Pages build (against a fake Supabase)
+        run: |
+          set -eu
+          b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          anon="$(b64 '{"alg":"HS256","typ":"JWT"}').$(b64 '{"role":"anon","iss":"e2e"}').e2e-signature"
+          cp -r dist/burger /tmp/pages-test
+          SUPABASE_URL=http://localhost:54321 SUPABASE_ANON_KEY="$anon" node scripts/build-pages.mjs /tmp/pages-test
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r e2e/requirements.txt
+          .venv/bin/playwright install --with-deps chromium
+          .venv/bin/python e2e/mock_gotrue.py &
+          .venv/bin/python e2e/pages_server.py /tmp/pages-test --prefix "$BASE_PATH" --port 8090 &
+          sleep 1
+          base_url="http://127.0.0.1:8090${BASE_PATH%/}"
+          EXPECT_ACCOUNTS=1 BASE_URL="$base_url" .venv/bin/python e2e/test_pages.py
+          BASE_URL="$base_url" .venv/bin/python e2e/test_auth.py
+
+      - name: Finish the Pages site (real settings from repository variables)
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          PAGES_CNAME: ${{ vars.PAGES_CNAME }}
+        run: node scripts/build-pages.mjs dist/burger
+
+      - name: Upload the site
+        if: steps.enabled.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/burger
+
+  pages-deploy:
+    needs: pages
+    if: needs.pages.outputs.enabled == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

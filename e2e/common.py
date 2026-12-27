@@ -1,0 +1,61 @@
+"""Shared helpers for the browser tests.
+
+The tests never load the real YouTube: every youtube-nocookie.com request gets
+a tiny stand-in page. That keeps runs identical everywhere (CI runners can reach
+YouTube, sandboxes often can't) and immune to YouTube's own console errors,
+ads, consent screens and bot checks. The stand-in deliberately logs an error and
+throws, so the tests also prove that third-party noise is ignored.
+"""
+
+YOUTUBE = "https://www.youtube-nocookie.com/**"
+YOUTUBE_STUB = """<!doctype html><html><head><title>YouTube stand-in</title></head>
+<body style="margin:0;background:#000;color:#fff;font:14px sans-serif">
+<p>YouTube stand-in for tests</p>
+<script>
+  console.error("stub: third-party console noise");
+  setTimeout(() => { throw new Error("stub: youtube-nocookie uncaught error"); });
+</script></body></html>"""
+
+# Logged from our own top-level page only (not from third-party frames).
+CSP_LISTENER = (
+    "if (window.top === window) document.addEventListener('securitypolicyviolation', "
+    "e => console.error('CSP VIOLATION', e.violatedDirective, e.blockedURI))"
+)
+
+
+async def stub_youtube(context):
+    async def fulfil(route):
+        await route.fulfill(status=200, content_type="text/html", body=YOUTUBE_STUB)
+
+    await context.route(YOUTUBE, fulfil)
+
+
+async def new_page(browser, **context_options):
+    """A page in a fresh context with YouTube stubbed and the CSP listener installed."""
+    context = await browser.new_context(**context_options)
+    await stub_youtube(context)
+    await context.add_init_script(CSP_LISTENER)
+    return await context.new_page()
+
+
+def watch_problems(page, base, problems):
+    """Collect console errors and uncaught exceptions that come from the site itself."""
+
+    def on_console(msg):
+        if msg.type != "error":
+            return
+        url = (msg.location or {}).get("url", "")
+        if url and not url.startswith(base):
+            return  # another origin's frame (e.g. the YouTube player)
+        if "Failed to load resource" in msg.text:
+            return  # network noise (blocked hosts in sandboxes); real failures fail other checks
+        problems.append(f"console.error: {msg.text}")
+
+    def on_page_error(err):
+        stack = getattr(err, "stack", "") or ""
+        if "youtube-nocookie.com" in stack or "youtube-nocookie" in str(err):
+            return
+        problems.append(f"pageerror: {err}")
+
+    page.on("console", on_console)
+    page.on("pageerror", on_page_error)

@@ -66,11 +66,16 @@ Angular 22 with standalone components, signals, zoneless change detection and On
 
 - `Dockerfile`: Node 24 builds the app (with `npm ci --ignore-scripts`), precompresses
   assets, then copies them into `nginx-unprivileged:alpine`.
-- `.github/workflows/docker-publish.yml`:
-  1. Lint (ESLint, Hadolint, ShellCheck, actionlint), audit, unit tests and build.
-  2. Build the image, run the smoke tests (hardened flags, headers, non-root, refuses
-     service keys) and the browser tests (`e2e/`) against it.
-  3. Push multi-arch images to GHCR with SBOM and signed provenance.
+- `.github/workflows/ci-cd.yml`:
+  1. **test**: validate files (`scripts/validate.mjs`), lint (ESLint, Hadolint,
+     ShellCheck, actionlint), audit, unit + property-based tests, script tests, build.
+  2. **image**: build the image, run the smoke tests (hardened flags, headers, non-root,
+     refuses service keys) and the browser tests (`e2e/`) against it, then push
+     multi-arch images to GHCR with SBOM and signed provenance.
+  3. **pages**: build for GitHub Pages (`scripts/build-pages.mjs` adds a hash-based meta
+     CSP, `config.json` from repository variables, `404.html`, `CNAME`), test it under
+     `e2e/pages_server.py`, which mimics Pages.
+  4. **pages-deploy**: publish to GitHub Pages (main only, Pages switched on).
 - `.github/workflows/check-videos.yml`: a weekly check that every clip still embeds;
   dead clips open a GitHub issue, temporary errors are retried and never raise an alarm.
 - `examples/docker-compose.https.yml`: Caddy with automatic HTTPS in front of the container.
@@ -85,4 +90,7 @@ Angular 22 with standalone components, signals, zoneless change detection and On
 | `npm run lint` | angular-eslint, including template accessibility rules. |
 | `python3 e2e/test_site.py` | Browser checks against a running copy: CSP nonce, player, shuffling, Back history, keyboard, menu (also with reduced motion), config preload, no-JS placeholder. |
 | `python3 e2e/test_auth.py` | Browser checks of every account path, against `e2e/mock_gotrue.py`. |
+| `npm run test:scripts` | Node tests for the Pages build (including every refusal case), the clip checker and validation. |
+| `npm run validate` | Playlist schema, no committed settings or secrets (decodes any JWT-looking string), index.html/nginx contracts, version consistency. |
+| `python3 e2e/test_pages.py` | Browser checks of the GitHub Pages build served by `e2e/pages_server.py`. |
 | `npm run check:videos` | Is every clip still on YouTube and embeddable? |

@@ -99,7 +99,8 @@ export class SupabaseService implements OnDestroy {
   }
 
   private redirectUrl(): string {
-    return window.location.origin + '/';
+    // The site's root, including any sub-path it is served from (e.g. GitHub Pages).
+    return new URL('.', document.baseURI).href;
   }
 
   /** Runs an auth call against the client, mapping "no client" to a friendly result. */

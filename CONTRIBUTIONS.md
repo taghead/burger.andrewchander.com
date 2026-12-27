@@ -21,8 +21,10 @@ Run everything CI runs:
 
 ```bash
 npm ci
+npm run validate
 npm run lint
 npm test
+npm run test:scripts
 npm run build
 npm run check:videos     # if you touched src/app/videos.json
 ```

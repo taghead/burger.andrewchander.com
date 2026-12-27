@@ -130,11 +130,11 @@ Run `npx supabase init` and use the following ports:
 √ Port for email testing interface: · 9000
 ```
 
-Once it finishes intializing you will be given local Supabase credentials
+Once it finishes intializing you will be given local Supabase credentials (the keys below were the CLI's shared local-demo defaults; redacted in 2026 so secret scanners don't flag them):
 ```powershell
 Supabase URL: http://localhost:8000
-Supabase Key (anon, public): eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTYwMzk2ODgzNCwiZXhwIjoyNTUwNjUzNjM0LCJyb2xlIjoiYW5vbiJ9.36fUebxgx1mcBo4s19v0SzqmzunP--hm_hep0uLX0ew
-Supabase Key (service_role, private): eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTYwMzk2ODgzNCwiZXhwIjoyNTUwNjUzNjM0LCJyb2xlIjoic2VydmljZV9yb2xlIn0.necIJaiP7X2T2QjGeV-FhpkizcNTX8HjDDBAxpgQTEI
+Supabase Key (anon, public): <anon key printed by the CLI>
+Supabase Key (service_role, private): <service_role key printed by the CLI: never put it in the app>
 Database URL: postgres://postgres:postgres@localhost:5432/postgres
 Email testing interface URL: http://localhost:9000
 ```

@@ -18,7 +18,7 @@ describe('loadRuntimeConfig', () => {
       supabaseAnonKey: key,
     });
     const [url, init] = spy.mock.calls[0]!;
-    expect(url).toBe('/config.json');
+    expect(String(url)).toBe(new URL('config.json', document.baseURI).href);
     expect(init?.credentials).toBe('same-origin');
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });

@@ -40,6 +40,16 @@ docker run -d --name burger -p 127.0.0.1:8080:8080 \
 
 > If you forked this repo, swap `taghead/burger.andrewchander.com` for your own `owner/repo` (or set `BURGER_IMAGE` in `.env`).
 
+### "manifest unknown" when pulling?
+
+The image only exists once the **CI/CD** workflow has passed on `main`
+(see the Actions tab), and the package must be set to **Public** for anonymous pulls.
+Until then, build it yourself from a checkout of this repo:
+
+```bash
+docker compose up -d --build
+```
+
 ### Configuration
 
 | Variable | Default | What it does |
@@ -61,18 +71,56 @@ docker compose -f examples/docker-compose.https.yml up -d
 
 Using your own proxy (Traefik, nginx, Cloudflare Tunnel…)? Have it send `X-Forwarded-Proto: https` (the container then adds HSTS) and set `TRUSTED_PROXIES` to its address.
 
-## Publishing the image (GitHub Actions → GHCR)
+## CI/CD (GitHub Actions, free for public repos)
 
-`.github/workflows/docker-publish.yml` does this automatically, free for public repos:
+[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) runs on every push and pull request:
 
-1. Push to `main` → tests, audit, build, smoke-test the hardened container, then push `:latest` and `:sha-…`.
-2. Push a tag like `v2.0.0` → also pushes `:2.0.0` and `:2.0`.
-3. Pull requests build and smoke-test but never push.
+```
+test ──┬── image ─────────────── Docker image → ghcr.io/taghead/burger.andrewchander.com
+       └── pages ── pages-deploy  website     → GitHub Pages
+```
 
-First time only: after the first successful run, open the package on your GitHub profile (**Packages → burger.andrewchander.com → Package settings**) and set visibility to **Public** so anyone can pull it.
+- **test**: validates data/config files, lints (TypeScript, templates, scripts, Dockerfile,
+  shell, workflows), audits dependencies, runs unit + property-based tests and script tests,
+  and builds.
+- **image**: builds the container, smoke-tests it locked down, runs the browser suites
+  against it, then publishes `:latest`, `:sha-…` and, for tags like `v2.3.0`, `:2.3.0` /
+  `:2.3`, with an SBOM and signed provenance.
+- **pages**: builds the GitHub Pages version and runs browser tests on it (sub-path, meta
+  CSP, deep links, every account path).
+- **pages-deploy**: publishes the site. Only on `main`, only after all of the above pass.
 
-Images ship with an SBOM and signed build provenance; verify with
+Pull requests run everything but publish nothing.
+
+### One-time setup
+
+1. **Docker image:** after the first green run, go to your GitHub profile → **Packages** →
+   burger.andrewchander.com → **Package settings** and set it to **Public**.
+2. **Website:** **Settings → Pages → Source: GitHub Actions**. The next push to `main`
+   deploys to `https://taghead.github.io/burger.andrewchander.com/`. (Until Pages is on,
+   the site is still built and tested, and the run shows a notice instead of failing.)
+3. Optional repository variables (**Settings → Secrets and variables → Actions → Variables**):
+
+| Variable | What it does |
+|---|---|
+| `PAGES_CNAME` | Your own domain, e.g. `burger.andrewchander.com`. Point its DNS at GitHub Pages (CNAME to `taghead.github.io`) and set the same domain under Settings → Pages. |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Turn on accounts for the Pages site (anon/publishable key only; the build refuses service keys). Add the site's URL to Supabase → Authentication → URL configuration. |
+
+Verify an image's provenance with
 `gh attestation verify oci://ghcr.io/taghead/burger.andrewchander.com:latest --owner taghead`.
+
+### Docker vs GitHub Pages
+
+Both are free. GitHub Pages is the simplest: no server at all. The Docker image is the most
+locked down, because Pages can't send custom headers:
+
+| | Docker image | GitHub Pages |
+|---|---|---|
+| Content-Security-Policy | header, fresh nonce per request | `<meta>` tag, script hashes |
+| Inline styles | nonce only | `'unsafe-inline'` (styles only) |
+| Anti-framing (`frame-ancestors`, `X-Frame-Options`) | yes | not possible |
+| Rate limits, request limits | yes (nginx) | GitHub's CDN |
+| Runtime settings | env vars at start-up | repository variables at build time |
 
 ## Security hardening
 

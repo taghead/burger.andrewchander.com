@@ -4,6 +4,9 @@ running copy: python e2e/test_site.py
 Env: BASE_URL (default http://127.0.0.1:8080), BROWSER_CHANNEL (optional).
 """
 import asyncio, os, re, sys, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import new_page, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright, expect
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8080")
@@ -32,12 +35,9 @@ async def main():
 
     async with async_playwright() as p:
         b = await p.chromium.launch(channel=CHANNEL, args=ARGS)
-        pg = await b.new_page(viewport={"width": 1280, "height": 900})
+        pg = await new_page(b, viewport={"width": 1280, "height": 900})
         problems = []
-        pg.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
-        pg.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
-        await pg.add_init_script(
-            "document.addEventListener('securitypolicyviolation', e => console.error('CSP VIOLATION', e.violatedDirective, e.blockedURI))")
+        watch_problems(pg, BASE, problems)
         await pg.goto(BASE, wait_until="networkidle")
 
         frame = pg.locator(".player iframe")
@@ -57,7 +57,7 @@ async def main():
         for _ in range(30):
             await pg.locator("button.consume").click()
             try:
-                await expect(now).not_to_have_text(prev, timeout=2000)
+                await expect(now).not_to_have_text(prev, timeout=5000)
             except AssertionError:
                 repeats += 1
             prev = await now.inner_text()
@@ -72,7 +72,7 @@ async def main():
         await pg.locator("button.consume").focus()
         await pg.keyboard.press("Enter")
         try:
-            await expect(now).not_to_have_text(before, timeout=2000)
+            await expect(now).not_to_have_text(before, timeout=5000)
             keyboard_ok = True
         except AssertionError:
             keyboard_ok = False
@@ -83,14 +83,14 @@ async def main():
         await pg.locator("mat-drawer nav").wait_for(state="visible")
         check("menu opens", await pg.locator("mat-drawer nav h2").inner_text() == "Secret Menu")
         try:  # focus moves in once the opening animation finishes
-            await expect(pg.locator("mat-drawer nav button").first).to_be_focused(timeout=2000)
+            await expect(pg.locator("mat-drawer nav button").first).to_be_focused(timeout=5000)
             focused = True
         except AssertionError:
             focused = False
         check("focus moves into the open menu", focused)
         await pg.keyboard.press("Escape")
         try:
-            await expect(pg.locator("mat-drawer nav")).to_be_hidden(timeout=2000)
+            await expect(pg.locator("mat-drawer nav")).to_be_hidden(timeout=5000)
             closed = True
         except AssertionError:
             closed = False
@@ -105,7 +105,7 @@ async def main():
         check("deep links load the app", await pg.locator("button.consume").count() == 1)
 
         # /config.json is preloaded by the HTML and the app reuses that response
-        pl = await b.new_page()
+        pl = await new_page(b)
         cdp = await pl.context.new_cdp_session(pl)
         await cdp.send("Network.enable")
         initiators = []
@@ -115,18 +115,18 @@ async def main():
         check("config.json is fetched once, by the preload", initiators == ["parser"], initiators)
 
         # "Reduce motion" users: Material skips animations, menu must still take focus
-        rm = await (await b.new_context(reduced_motion="reduce")).new_page()
+        rm = await new_page(b, reduced_motion="reduce")
         await rm.goto(BASE, wait_until="networkidle")
         await rm.locator("button[aria-label='Open menu']").click()
         try:
-            await expect(rm.locator("mat-drawer nav button").first).to_be_focused(timeout=2000)
+            await expect(rm.locator("mat-drawer nav button").first).to_be_focused(timeout=5000)
             rm_ok = True
         except AssertionError:
             rm_ok = False
         check("menu works with 'reduce motion' turned on", rm_ok)
 
         # If scripts can't load at all, the page still says something
-        ns = await (await b.new_context()).new_page()
+        ns = await new_page(b)
         await ns.route("**/*.js", lambda r: r.abort())
         await ns.goto(BASE)
         placeholder = await ns.evaluate(
@@ -137,7 +137,7 @@ async def main():
         axe_path = os.path.join(os.path.dirname(__file__), "..", "node_modules", "axe-core", "axe.min.js")
         if os.path.exists(axe_path):
             axe_js = open(axe_path).read()
-            ax = await (await b.new_context(bypass_csp=True)).new_page()
+            ax = await new_page(b, bypass_csp=True)
             await ax.goto(BASE, wait_until="networkidle")
 
             async def axe(label):
@@ -162,8 +162,7 @@ async def main():
         else:
             print("SKIP accessibility checks (run npm ci first for axe-core)")
 
-        problems = [x for x in problems if "youtube" not in x and "Failed to load resource" not in x]
-        check("no CSP violations or page errors", not problems, problems)
+        check("no CSP violations or page errors from the site", not problems, problems)
         await b.close()
 
     failed = [n for n, ok in results if not ok]

@@ -5,6 +5,9 @@ Env: BASE_URL (default http://127.0.0.1:8080), BROWSER_CHANNEL (e.g. "chrome";
 default: Playwright's bundled Chromium).
 """
 import asyncio, json, os, sys, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import CSP_LISTENER, stub_youtube, watch_problems  # noqa: E402
 from playwright.async_api import async_playwright
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8080")
@@ -26,12 +29,12 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(channel=CHANNEL, args=ARGS)
         ctx = await b.new_context()
+        await stub_youtube(ctx)
+        await ctx.add_init_script(CSP_LISTENER)
         pg = await ctx.new_page()
         problems, requests = [], []
-        pg.on("console", lambda m: problems.append(f"{m.type}: {m.text}") if m.type == "error" else None)
-        pg.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
+        watch_problems(pg, BASE, problems)
         pg.on("request", lambda r: requests.append(r.url))
-        await ctx.add_init_script("document.addEventListener('securitypolicyviolation', e => console.error('CSP VIOLATION', e.violatedDirective, e.blockedURI))")
 
         auth_btn = pg.locator("mat-toolbar button.mat-mdc-unelevated-button")
         email = pg.locator("input[formcontrolname=email]")
@@ -137,8 +140,7 @@ async def main():
         await msg.wait_for(timeout=15000)
         check("server down: says it can't reach the server", "Can't reach" in await msg.inner_text(), await msg.inner_text())
 
-        problems = [x for x in problems if "Failed to load resource" not in x and "youtube" not in x]
-        check("no CSP violations or page errors", not problems, problems)
+        check("no CSP violations or page errors from the site", not problems, problems)
         await b.close()
     failed = [n for n, ok in results if not ok]
     print(f"\n{len(results) - len(failed)}/{len(results)} passed")

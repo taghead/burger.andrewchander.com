@@ -46,7 +46,12 @@ export function parseSupabaseUrl(value: unknown): string | null {
   return secure || localDev ? url.origin : null;
 }
 
-/** Decodes a JWT payload without verifying it, only to inspect its role claim. */
+/**
+ * Decodes a JWT payload without verifying it, only to inspect its role claim.
+ * Returns null when there is no readable role claim. A role claim that is
+ * present but not a string comes back as '<invalid>', so it is never mistaken
+ * for "no role" (found by the property-based tests).
+ */
 function jwtRole(key: string): string | null {
   const [, payloadPart, ...rest] = key.split('.');
   if (payloadPart === undefined || rest.length !== 1) {
@@ -57,7 +62,7 @@ function jwtRole(key: string): string | null {
     const payload: unknown = JSON.parse(json);
     if (payload && typeof payload === 'object' && 'role' in payload) {
       const role = (payload as { role: unknown }).role;
-      return typeof role === 'string' ? role : null;
+      return typeof role === 'string' ? role : '<invalid>';
     }
   } catch {
     /* not a JWT we can read */
@@ -104,7 +109,8 @@ export async function loadRuntimeConfig(): Promise<RuntimeConfig> {
   try {
     // Matches the <link rel="preload"> in index.html so the browser reuses that
     // response; the server marks it no-cache, so it is still always fresh.
-    const response = await fetch('/config.json', {
+    // Relative to <base href>, so the site also works from a sub-path (GitHub Pages).
+    const response = await fetch(new URL('config.json', document.baseURI), {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(CONFIG_TIMEOUT_MS),

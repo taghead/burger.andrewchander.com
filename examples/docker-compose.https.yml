@@ -34,6 +34,7 @@ services:
 
   burger:
     image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
+    build: .. # used if the image can't be pulled
     restart: unless-stopped
     # No published ports: only Caddy can reach it.
     environment:

@@ -9,10 +9,11 @@
 
 services:
   burger:
-    # Published by .github/workflows/docker-publish.yml. Replace OWNER/REPO if you fork.
+    # Published by .github/workflows/ci-cd.yml. Replace OWNER/REPO if you fork.
     image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
-    # To build locally instead of pulling, uncomment:
-    # build: .
+    # Pulled from GHCR when published; in a checkout of this repo, Compose builds it
+    # locally instead if the pull fails. Force a local build: docker compose up -d --build
+    build: .
     container_name: burger
     restart: unless-stopped
 

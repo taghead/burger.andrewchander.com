@@ -11,6 +11,46 @@ From **December 2026**, the site was modernised with an AI assistant (Claude, by
 Anthropic), working from the original code and Andrew's direction. Those commits are
 authored as "Claude". The idea, the look and the original code are human-made.
 
+## 2.3.0 — 2026-12-27 (AI-assisted)
+
+**CI/CD**
+- One GitHub Actions pipeline, **CI/CD** (`ci-cd.yml`): test → Docker image to GHCR, and
+  test → GitHub Pages build → deploy. All free for public repos. Deploys happen only from
+  `main` and only after every test passes. If Pages is off, the run shows a notice instead
+  of failing.
+- `scripts/build-pages.mjs` turns the build into a GitHub Pages site: a hash-based `<meta>`
+  CSP (Pages can't send headers), `config.json` from repository variables (validated the
+  same way the container does, so service keys are refused), `404.html` for deep links,
+  and an optional custom domain.
+- The site now works from a sub-path (`/burger.andrewchander.com/` on Pages): config and
+  sign-in redirects follow `<base href>`.
+
+**Testing and validation**
+- Property-based tests (fast-check, about 20,000 generated cases per run) for config
+  parsing, key checks, URL handling, shuffling, embed URLs, the password byte limit and
+  stale-deploy detection. On the first run they found a bug: the browser accepted a JWT
+  whose `role` claim wasn't a string. Fixed, with a regression test.
+- `npm run validate`: playlist schema, no committed settings, a scan for secrets that
+  decodes any JWT-like string, index.html/nginx contracts, and version consistency.
+- `npm run test:scripts`: Node tests for the Pages build (including 8 refusal cases), the
+  clip checker and validation.
+- `e2e/test_pages.py` + `e2e/pages_server.py`: browser tests of the Pages build, served
+  the way GitHub Pages serves it.
+- The validator found Supabase's shared local-demo keys in the 2021 technical doc
+  (output of the old local emulator, not a real project's keys). Redacted.
+
+## 2.2.1 — 2026-12-27 (AI-assisted)
+
+**Fixed**
+- The first GitHub Actions run built and smoke-tested the image, but the browser tests
+  then failed, so nothing was published (`docker compose up` gave "manifest unknown").
+  On GitHub's runners YouTube really loads, and the error check counted the YouTube
+  player's own console messages. The tests now use a stand-in for YouTube, so every run
+  is the same, and only count errors from the site itself. The stand-in deliberately
+  logs an error to prove that.
+- `docker compose up` in a checkout now builds the image locally if it can't be pulled.
+- Dependabot no longer proposes TypeScript upgrades that Angular doesn't support yet.
+
 ## 2.2.0 — 2026-12-27 (AI-assisted)
 
 Third review pass: robustness, deployment and test depth.

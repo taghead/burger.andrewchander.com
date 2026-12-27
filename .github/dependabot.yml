@@ -9,6 +9,10 @@ updates:
         patterns: ['@angular/*', '@angular-devkit/*']
       dev-tooling:
         dependency-type: development
+    ignore:
+      # Angular 22 supports TypeScript 6.0.x only; let Angular upgrades move it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
     open-pull-requests-limit: 10
 
   - package-ecosystem: docker

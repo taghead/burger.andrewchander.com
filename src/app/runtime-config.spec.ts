@@ -37,6 +37,12 @@ describe('isPublicKey', () => {
     expect(isPublicKey('sb_publishable_abcdefghijklmnopqrstuvwxyz')).toBe(true);
   });
 
+  it('rejects JWTs whose role claim is not a string (regression)', () => {
+    expect(isPublicKey(fakeJwt({ role: false }))).toBe(false);
+    expect(isPublicKey(fakeJwt({ role: 0 }))).toBe(false);
+    expect(isPublicKey(fakeJwt({ role: ['anon'] }))).toBe(false);
+  });
+
   it('rejects service-role and secret keys', () => {
     expect(isPublicKey(fakeJwt({ role: 'service_role' }))).toBe(false);
     expect(isPublicKey('sb_secret_abcdefghijklmnopqrstuvwxyz')).toBe(false);
