@@ -1,0 +1,48 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*']
+      dev-tooling:
+        dependency-type: development
+    ignore:
+      # Angular 22 supports TypeScript 6.0.x only; let Angular upgrades move it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: npm
+    directory: /api
+    schedule:
+      interval: weekly
+
+  # yt-dlp (api/requirements-ytdlp.txt): YouTube changes often, so keep it current.
+  - package-ecosystem: pip
+    directory: /api
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directories: ['/', '/api']
+    schedule:
+      interval: weekly
+
+  # Image tags in the Compose files (postgres, supabase/auth, mailpit, busybox, caddy).
+  - package-ecosystem: docker-compose
+    directories: ['/', '/examples']
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directories: ['/e2e', '/.github']
+    schedule:
+      interval: weekly
