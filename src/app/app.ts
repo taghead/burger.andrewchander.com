@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { EffectsLayer } from './effects/effects';
 import { AdBreaks } from './commercials/ads';
 import { Hud, HudLayer } from './hud/hud';
+import { PileUp } from './body/pileup';
 import { Sound } from './effects/sound.service';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
@@ -31,6 +32,7 @@ export class App {
   protected readonly sound = inject(Sound);
   protected readonly ads = inject(AdBreaks);
   protected readonly hud = inject(Hud);
+  protected readonly pileup = inject(PileUp);
   protected readonly comingSoon: { icon: IconName; label: string }[] = [
     { icon: 'add_to_photos', label: 'submit video' },
     { icon: 'feedback', label: 'feedback' },

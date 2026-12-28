@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Recent } from '../karma';
 import { LINE_REFS, WIDGET_REFS, logReference } from '../references';
 import { ENCOUNTERS, Encounter, pickEncounter } from './encounters';
 import { Mascot } from './mascot';
@@ -68,14 +69,14 @@ export class Hud {
   readonly pokes = signal(0);
   /** Two mascots meeting on screen, if any. */
   readonly meeting = signal<Meeting | null>(null);
-  private lastEncounter: string | null = null;
+  private readonly recentEncounters = new Recent('burger.recent.encounters', 8);
   private meetTimer: ReturnType<typeof setTimeout> | null = null;
   private meetId = 0;
 
   private count = Number(read(COUNT)) || 0;
   private streak = 0;
   private lastPress = 0;
-  private lastLine: string | null = null;
+  private readonly recentLines = new Recent('burger.recent.lines', 14);
   private nextId = 0;
   private lineTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -115,8 +116,9 @@ export class Hud {
   /** Two mascots walk on, chat or fight, and walk off. Ignored if a meeting is on. */
   meet(id?: string): void {
     if (!this.enabled() || this.meeting()) return;
-    const encounter = ENCOUNTERS.find((e) => e.id === id) ?? pickEncounter(this.lastEncounter);
-    this.lastEncounter = encounter.id;
+    const encounter =
+      ENCOUNTERS.find((e) => e.id === id) ?? pickEncounter(this.recentEncounters.list);
+    this.recentEncounters.push(encounter.id);
     const names = encounter.cast.join(' & ');
     for (const ref of encounter.refs)
       logReference(`Mascots meet (${names}, ${encounter.kind})`, encounter.lines[0]![1], ref);
@@ -149,8 +151,8 @@ export class Hud {
   /** The mascot says something (a new line each time). */
   say(): void {
     if (!this.enabled()) return;
-    const line = nextLine(this.lastLine);
-    this.lastLine = line;
+    const line = nextLine(this.recentLines.list);
+    this.recentLines.push(line);
     this.line.set(line);
     logReference('Mascot', line, LINE_REFS[line]);
     if (this.lineTimer) clearTimeout(this.lineTimer);

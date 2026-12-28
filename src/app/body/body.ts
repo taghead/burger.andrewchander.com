@@ -1,7 +1,16 @@
-import { Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Clip, PlaylistService, YouTubeClip } from '../clips';
 import { ADS, AdBreaks, Ad, BREAK_SECONDS, pickAd } from '../commercials/ads';
+import { Recent } from '../karma';
 import { CommercialBreak } from '../commercials/commercial-break';
 import { Effects } from '../effects/effects';
 import { Sound } from '../effects/sound.service';
@@ -10,9 +19,20 @@ import { AD_REFS, logReference } from '../references';
 import { ShuffleBag } from '../shuffle-bag';
 import { embedUrl } from '../videos';
 import { ArchivedPlayer, LocalClip } from './archived-player';
+import { FAST_MS, OVERLAP_STREAK, PileUp, Rect, maxWindows, place, windowSize } from './pileup';
 
 type Playing =
   (YouTubeClip & { embed: SafeResourceUrl; local: false }) | (LocalClip & { local: true });
+
+/** A clip popped out into its own window by "pile-up", still playing. */
+interface PileWindow {
+  id: number;
+  clip: Playing;
+  rect: Rect;
+  z: number;
+  /** A slight tilt once they start piling on top of each other. */
+  tilt: number;
+}
 
 @Component({
   selector: 'app-body',
@@ -27,11 +47,21 @@ export class Body {
   private readonly sound = inject(Sound);
   private readonly hud = inject(Hud);
   protected readonly ads = inject(AdBreaks);
+  protected readonly pileup = inject(PileUp);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Clips popped out by pile-up, oldest first. */
+  protected readonly windows = signal<PileWindow[]>([]);
+  private windowId = 0;
+  private topZ = 1;
+  private lastPress = 0;
+  private streak = 0;
 
   /** The commercial break playing before the next clip, if any. */
   protected readonly ad = signal<Ad | null>(null);
   protected readonly remaining = signal(0);
-  private lastAd: string | null = null;
+  /** The last dozen ads, so the same ones don't keep coming round. */
+  private readonly recentAds = new Recent('burger.recent.ads', 12);
   private tick: ReturnType<typeof setInterval> | null = null;
 
   protected readonly clips = this.playlist.clips;
@@ -93,6 +123,12 @@ export class Body {
     // Pressed again during a break: no second ad, straight on to another clip.
     const inBreak = this.ad() !== null;
     this.hud.consumed();
+    const now = Date.now();
+    this.streak = now - this.lastPress <= FAST_MS ? this.streak + 1 : 1;
+    this.lastPress = now;
+    // Pile-up: the clip that was playing keeps going in its own window.
+    const playing = this.current()[0];
+    if (this.pileup.enabled() && !inBreak && playing) this.popOut(playing);
     this.index.set(this.pick(this.clips()));
     const next = this.clips()[this.index()];
     if (this.ads.enabled() && !inBreak) {
@@ -106,8 +142,8 @@ export class Body {
 
   /** A fake commercial (fitting the clip coming up) plays in the player's place. */
   private startBreak(next: Clip | undefined): void {
-    const ad = pickAd(next, this.lastAd);
-    this.lastAd = ad.id;
+    const ad = pickAd(next, this.recentAds.list);
+    this.recentAds.push(ad.id);
     this.ad.set(ad);
     this.remaining.set(BREAK_SECONDS);
     logReference('Commercial break', `${ad.brand}: ${ad.headline}`, AD_REFS[ad.id]);
@@ -131,6 +167,49 @@ export class Body {
 
   protected skip(): void {
     this.endBreak(true);
+  }
+
+  /** Pops a clip out into a new window, in free space (or anywhere, when pressing fast). */
+  private popOut(clip: Playing): void {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const size = windowSize(vw);
+    const main = this.host.nativeElement
+      .querySelector('.player, app-archived-player, app-commercial-break')
+      ?.getBoundingClientRect();
+    const piling = this.streak >= OVERLAP_STREAK;
+    const keepClear = [
+      ...this.host.nativeElement.querySelectorAll('button.consume, button.close-all'),
+    ].map((b) => {
+      const r = b.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    });
+    const rect = place(
+      size,
+      { w: vw, h: vh },
+      {
+        windows: this.windows().map((w) => w.rect),
+        main: main ? { x: main.x, y: main.y, w: main.width, h: main.height } : null,
+        keepClear,
+      },
+      piling,
+    );
+    const tilt = piling ? Math.round((Math.random() * 2 - 1) * 6) : 0;
+    const win: PileWindow = { id: this.windowId++, clip, rect, z: ++this.topZ, tilt };
+    this.windows.update((list) => [...list, win].slice(-maxWindows(vw)));
+  }
+
+  protected raise(id: number): void {
+    const z = ++this.topZ;
+    this.windows.update((list) => list.map((w) => (w.id === id ? { ...w, z } : w)));
+  }
+
+  protected close(id: number): void {
+    this.windows.update((list) => list.filter((w) => w.id !== id));
+  }
+
+  protected closeAll(): void {
+    this.windows.set([]);
   }
 
   private stopTick(): void {

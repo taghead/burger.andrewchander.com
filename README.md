@@ -50,6 +50,12 @@ kept as historical records.
   Switch them off with *mascot & pop-ups* in the side menu.
 - **What's that a reference to?** Open the browser console: every moment, commercial,
   mascot line, meeting and widget is logged as it appears, with the work it nods to.
+- **Pile-up mode:** every press of *Consume Another* leaves the clip that was playing in its
+  own little window somewhere else on screen, still playing, so the burgers pile up. Normal
+  presses find free space around the player; press fast enough and they start landing on top
+  of each other (and the main player), tilted. Up to six windows (three on a phone), oldest
+  closes first; each has a close button, and *Close the pile* clears them. Switch it off with
+  *pile-up mode* in the side menu.
 - **Commercial breaks:** between clips, a 5-second fake burger advert plays while the next one
   loads: made-up brands like *Mega Stack Tower*, *Bun Voyage Air* and *Midnight Drive-Thru*,
   plus nods to anime, manhwa and manga (*Black Grillmaster Steakhouse*, *Entry Plug Shakes*,
@@ -229,6 +235,7 @@ All optional; see [`.env.example`](.env.example) for every setting with notes. T
 | `DATA_DIR` | `./data/burger` | Where everything is kept. |
 | `PORT` | `8080` | Port for the site, once you open it (127.0.0.1 only). |
 | `SITE_URL` | `http://localhost:8080` | The address people use. Links in reset emails point here. |
+| `EXTRA_SITE_URLS` | empty | Other addresses the site is also served on, comma-separated, each ending in `/**` (e.g. `https://burger.devourer.xyz/**`), so sign-in works there too. |
 | `MAX_UPLOAD_MB`, `MAX_IMPORT_MB` | `500`, `4096` | Largest upload (and each video in a ZIP); most a ZIP may unpack to. |
 | `YOUTUBE_DOWNLOAD` | `true` | Download YouTube clips and serve them locally. |
 | `YTDLP_COOKIES_FILE` | empty | Cookies for yt-dlp if YouTube blocks your server. |
@@ -354,6 +361,8 @@ locked down, because Pages can't send custom headers:
 ## Burger clips
 
 The built-in list is [`src/app/videos.json`](src/app/videos.json): the original 2021 clips that are still online. The ones that died are listed, not replaced, in [docs/dead-links.md](docs/dead-links.md).
+
+Five clips repeat quickly. For more variety, import [`examples/more-burger-clips.json`](examples/more-burger-clips.json) (13 more borgir, Krabby Patty and "hamburger cheeseburger big mac whopper" clips, all online in December 2026) in the admin area's *bulk import* blade, or add your own.
 
 - With the full stack, add, upload, bulk-import, hide and remove clips in the admin area at `/login`.
 - For the built-in list (quick start, GitHub Pages, and the first start of a new library): `{ "id": "<11-char YouTube id>", "title": "…" }`

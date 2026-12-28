@@ -38,6 +38,7 @@ describe('App', () => {
       'sounds',
       'commercial',
       'mascot',
+      'pile-up',
       'submit',
       'feedback',
       'color',
@@ -45,7 +46,8 @@ describe('App', () => {
     expect(buttons[1]?.disabled).toBe(false); // the sound switch
     expect(buttons[2]?.disabled).toBe(false); // the commercial breaks switch
     expect(buttons[3]?.disabled).toBe(false); // the mascot & pop-ups switch
-    expect(buttons.slice(4).every((b) => b.disabled)).toBe(true);
+    expect(buttons[4]?.disabled).toBe(false); // the pile-up switch
+    expect(buttons.slice(5).every((b) => b.disabled)).toBe(true);
   });
 
   it('serves the admin page at /login, and the player for unknown paths', async () => {

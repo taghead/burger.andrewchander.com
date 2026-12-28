@@ -1,0 +1,57 @@
+{
+  "_comment": "Optional extra clips (all online on 2026-12-28). Import in the admin area: bulk import blade, choose this file.",
+  "videos": [
+    {
+      "youtube": "https://www.youtube.com/watch?v=B3kkddBq-pY",
+      "title": "BIG BORGIR™"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=SnVT_Xge-Ek",
+      "title": "deluxe borgir™"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=FeC8bPMDP94",
+      "title": "Pizza, cola, croissant, lays, kofe and borgir"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=ZhZGJuVpBMM",
+      "title": "cola, pizza, borgir"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=eGW1UljfGyk",
+      "title": "'The Krabby Patty Song' Music Video | SpongeBob"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=0OKJjCVOePk",
+      "title": "SpongeBob SquarePants | I Love Krabby Patties Song"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=TZ51n8Odbuc",
+      "title": "SpongeBob SquarePants - “Preparing The Krabby Patty”"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=28-pwP2wg54",
+      "title": "Hamburger meme but it’s with Spongebob Krabby Patty Gummies"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=dn7qsrc_h_4",
+      "title": "hamburger meme 2.0"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=VIa2USvGDrM",
+      "title": "This is a. hamburger"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=JXCkcO3Yr2c",
+      "title": "hamburger cheeseburger big mac whopper"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=MPd3_nUnKK8",
+      "title": "Sardaukar chant but it's hamburger cheeseburger big mac whopper"
+    },
+    {
+      "youtube": "https://www.youtube.com/watch?v=mYBRTi8MM3c",
+      "title": "The Hamburger Song"
+    }
+  ]
+}

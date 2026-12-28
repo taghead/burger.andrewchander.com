@@ -10,6 +10,7 @@ import {
 import { Clip } from '../clips';
 import { drawBurger } from '../visualizer/visualizer-background';
 import { CAPTIONS, EFFECTS, EffectKind, pickEffect } from './pick';
+import { Recent, fresh } from '../karma';
 import { Sound } from './sound.service';
 import { CAPTION_REFS, MOMENT_REFS, logReference } from '../references';
 
@@ -69,22 +70,24 @@ const SOUND: Record<EffectKind, Parameters<Sound['effect']>[0]> = {
 export class Effects {
   private readonly sound = inject(Sound);
   readonly current = signal<Moment | null>(null);
-  private last: EffectKind | null = null;
+  /** The last few moments and captions, so they don't come round again too soon. */
+  private readonly recentKinds = new Recent('burger.recent.moments', 8);
+  private readonly recentCaptions = new Recent('burger.recent.captions', 24);
   private timer: ReturnType<typeof setTimeout> | null = null;
   private nextId = 0;
 
   /** Maybe set off a moment that fits the clip about to play. */
   maybe(clip: Clip | null | undefined): void {
-    const kind = pickEffect(clip, this.last);
+    const kind = pickEffect(clip, this.recentKinds.list);
     if (kind) this.play(kind);
   }
 
   play(kind: EffectKind): void {
     const still =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const lines = CAPTIONS[kind];
-    const caption = lines[Math.floor(Math.random() * lines.length)] ?? '';
-    this.last = kind;
+    const caption = fresh(CAPTIONS[kind], this.recentCaptions.list, (c) => c) ?? '';
+    this.recentKinds.push(kind);
+    this.recentCaptions.push(caption);
     if (this.timer) clearTimeout(this.timer);
     this.current.set({ id: this.nextId++, kind, caption, still });
     logReference('Burger moment', caption, CAPTION_REFS[caption] ?? MOMENT_REFS[kind]);

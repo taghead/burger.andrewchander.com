@@ -27,6 +27,8 @@ YOUTUBE_STUB = """<!doctype html><html><head><title>YouTube stand-in</title></he
 SKIP_INTRO = "try { sessionStorage.setItem('burger.intro.seen', '1') } catch (e) {}"
 # Most tests click through many clips; the commercial breaks have their own test.
 NO_ADS = "try { if (!localStorage.getItem('burger.ads')) localStorage.setItem('burger.ads', 'off') } catch (e) {}"
+# Same for pile-up (videos popping out into windows): off unless a test asks for it.
+NO_PILEUP = "try { if (!localStorage.getItem('burger.pileup')) localStorage.setItem('burger.pileup', 'off') } catch (e) {}"
 
 # Logged from our own top-level page only (not from third-party frames).
 CSP_LISTENER = (
@@ -50,7 +52,7 @@ async def stub_youtube(context):
     await context.route(YOUTUBE, fulfil)
 
 
-async def new_page(browser, keep_intro=False, keep_ads=False, **context_options):
+async def new_page(browser, keep_intro=False, keep_ads=False, keep_pileup=False, **context_options):
     """A page in a fresh context with YouTube stubbed and the CSP listener installed.
     The start-up intro (once per session) is skipped unless keep_intro is set, and
     commercial breaks are off unless keep_ads is set."""
@@ -61,6 +63,8 @@ async def new_page(browser, keep_intro=False, keep_ads=False, **context_options)
         await context.add_init_script(SKIP_INTRO)
     if not keep_ads:
         await context.add_init_script(NO_ADS)
+    if not keep_pileup:
+        await context.add_init_script(NO_PILEUP)
     page = await context.new_page()
     if CPU_THROTTLE > 1:
         cdp = await context.new_cdp_session(page)

@@ -4,8 +4,14 @@ import { VIDEOS } from '../videos';
 
 describe('Body', () => {
   // These tests are about the player; the commercial breaks have their own below.
-  beforeEach(() => localStorage.setItem('burger.ads', 'off'));
-  afterEach(() => localStorage.removeItem('burger.ads'));
+  beforeEach(() => {
+    localStorage.setItem('burger.ads', 'off');
+    localStorage.setItem('burger.pileup', 'off');
+  });
+  afterEach(() => {
+    localStorage.removeItem('burger.ads');
+    localStorage.removeItem('burger.pileup');
+  });
 
   async function render() {
     const fixture = TestBed.createComponent(Body);
@@ -111,6 +117,51 @@ describe('Body', () => {
       expect(region.getAttribute('role')).toBe('region');
       expect(region.getAttribute('aria-label')).toMatch(/^Commercial break: /);
       expect(document.activeElement).toBe(button);
+    });
+  });
+
+  describe('pile-up', () => {
+    beforeEach(() => localStorage.setItem('burger.pileup', 'on'));
+
+    it('keeps the last clip playing in its own window on every press', async () => {
+      const { fixture, el } = await render();
+      const first = el.querySelector('.now-playing .title')?.textContent;
+      const button = el.querySelector<HTMLButtonElement>('button.consume')!;
+      button.click();
+      await fixture.whenStable();
+      const wins = el.querySelectorAll('.pile-window');
+      expect(wins.length).toBe(1);
+      expect(wins[0]?.querySelector('.title')?.textContent).toBe(first);
+      expect(wins[0]?.querySelector('iframe')).not.toBeNull();
+      button.click();
+      await fixture.whenStable();
+      expect(el.querySelectorAll('.pile-window').length).toBe(2);
+    });
+
+    it('closes one window, or the whole pile', async () => {
+      const { fixture, el } = await render();
+      const button = el.querySelector<HTMLButtonElement>('button.consume')!;
+      for (let i = 0; i < 3; i++) {
+        button.click();
+        await fixture.whenStable();
+      }
+      el.querySelector<HTMLButtonElement>('.pile-window .close')!.click();
+      await fixture.whenStable();
+      expect(el.querySelectorAll('.pile-window').length).toBe(2);
+      el.querySelector<HTMLButtonElement>('button.close-all')!.click();
+      await fixture.whenStable();
+      expect(el.querySelectorAll('.pile-window').length).toBe(0);
+      expect(el.querySelector('button.close-all')).toBeNull();
+    });
+
+    it('never keeps more windows than the cap', async () => {
+      const { fixture, el } = await render();
+      const button = el.querySelector<HTMLButtonElement>('button.consume')!;
+      for (let i = 0; i < 12; i++) {
+        button.click();
+        await fixture.whenStable();
+      }
+      expect(el.querySelectorAll('.pile-window').length).toBeLessThanOrEqual(6);
     });
   });
 });

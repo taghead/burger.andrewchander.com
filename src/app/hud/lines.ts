@@ -1,3 +1,5 @@
+import { RecentPicks, fresh } from '../karma';
+
 /**
  * Words for the on-screen widgets: achievements, rapid-press medals and the corner
  * mascot's lines. Nods to games, anime, manhwa and manga, all at premise level (no
@@ -73,8 +75,7 @@ export const MASCOT_LINES: readonly string[] = [
   'Burgers! Burgers are great! 🍔',
 ];
 
-/** The next line: never the one just said. */
-export function nextLine(last: string | null, random: () => number = Math.random): string {
-  const pool = MASCOT_LINES.filter((l) => l !== last);
-  return pool[Math.floor(random() * pool.length)] ?? MASCOT_LINES[0]!;
+/** The next line: one that hasn't been said lately. */
+export function nextLine(recent: RecentPicks, random: () => number = Math.random): string {
+  return fresh(MASCOT_LINES, recent, (l) => l, random) ?? MASCOT_LINES[0]!;
 }

@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { Clip } from '../clips';
+import { RecentPicks, asList, fresh } from '../karma';
 
 /** What the little advert drawing shows. */
 export type AdArt =
@@ -350,20 +351,23 @@ function words(clip: Clip | null | undefined): string {
 }
 
 /**
- * The advert for the break before a clip: usually one that fits the clip, otherwise
- * any other, never the one shown last time.
+ * The advert for the break before a clip: now and then one that fits the clip,
+ * otherwise one that hasn't been shown lately (never a recent one).
  */
 export function pickAd(
   clip: Clip | null | undefined,
-  lastId: string | null,
+  recent: RecentPicks,
   random: () => number = Math.random,
 ): Ad {
+  const seen = asList(recent);
   const text = words(clip);
-  const themed = THEMES.find(([re, id]) => id !== lastId && re.test(text))?.[1];
-  if (themed && random() < 0.7) return ADS.find((a) => a.id === themed)!;
-  const others = ADS.filter((a) => a.id !== lastId);
-  return others[Math.floor(random() * others.length)] ?? ADS[0]!;
+  const themed = THEMES.find(([re, id]) => !seen.includes(id) && re.test(text))?.[1];
+  if (themed && random() < THEMED_AD) return ADS.find((a) => a.id === themed)!;
+  return fresh(ADS, seen, (a) => a.id, random) ?? ADS[0]!;
 }
+
+/** How often the ad is picked to fit the clip (otherwise: one not seen lately). */
+const THEMED_AD = 0.4;
 
 const KEY = 'burger.ads';
 /** How long a break lasts, in seconds (skippable at any time). */

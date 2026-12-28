@@ -39,6 +39,15 @@
         <app-icon name="mood" /> mascot &amp; pop-ups
         <small>{{ hud.enabled() ? 'on' : 'off' }}</small>
       </button>
+      <button
+        class="blade-item"
+        type="button"
+        [attr.aria-pressed]="pileup.enabled()"
+        (click)="pileup.toggle()"
+      >
+        <app-icon name="layers" /> pile-up mode
+        <small>{{ pileup.enabled() ? 'on' : 'off' }}</small>
+      </button>
       @for (item of comingSoon; track item.label) {
         <button class="blade-item" type="button" disabled>
           <app-icon [name]="item.icon" /> {{ item.label }} <small>soon</small>

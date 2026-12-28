@@ -43,7 +43,51 @@
         Consume Another <span class="burger" aria-hidden="true">🍔</span>
       </button>
     }
+    @if (windows().length) {
+      <button class="close-all" type="button" (click)="closeAll()">
+        Close the pile ({{ windows().length }})
+      </button>
+    }
   } @else {
     <p class="now-playing">The burger kitchen is empty: no clips are configured.</p>
   }
 </main>
+
+<!-- Pile-up: clips popped out into their own windows, all still playing. -->
+@for (w of windows(); track w.id) {
+  <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+  <section
+    class="pile-window"
+    [attr.aria-label]="'Still playing: ' + w.clip.title"
+    [style.left.px]="w.rect.x"
+    [style.top.px]="w.rect.y"
+    [style.width.px]="w.rect.w"
+    [style.height.px]="w.rect.h"
+    [style.z-index]="100 + w.z"
+    [style.rotate.deg]="w.tilt"
+    (pointerdown)="raise(w.id)"
+  >
+    <header>
+      <span class="title">{{ w.clip.title }}</span>
+      <button
+        type="button"
+        class="close"
+        [attr.aria-label]="'Close ' + w.clip.title"
+        (click)="close(w.id)"
+      >
+        ✕
+      </button>
+    </header>
+    @if (!w.clip.local) {
+      <iframe
+        [src]="w.clip.embed"
+        [title]="w.clip.title"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        referrerpolicy="strict-origin-when-cross-origin"
+        sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+      ></iframe>
+    } @else {
+      <app-archived-player [clip]="w.clip" />
+    }
+  </section>
+}

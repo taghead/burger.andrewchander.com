@@ -140,6 +140,33 @@ async def main():
               await brk.count() == 0 and await ads.evaluate("localStorage.getItem('burger.ads')") == "off")
         await ads.context.close()
 
+        # Pile-up: each press pops the playing clip out into its own window
+        pile = await new_page(b, keep_pileup=True)
+        await pile.goto(BASE + "/", wait_until="networkidle")
+        for _ in range(3):
+            await pile.locator("button.consume").click()
+            await pile.wait_for_timeout(1500)  # slow presses: no overlaps
+        wins = pile.locator(".pile-window")
+        check("pile-up: every press leaves the last clip playing in a window",
+              await wins.count() == 3 and await pile.locator(".pile-window iframe, .pile-window video").count() == 3)
+        boxes = [await wins.nth(i).bounding_box() for i in range(3)]
+        def hit(a, b):
+            return a["x"] < b["x"] + b["width"] and b["x"] < a["x"] + a["width"] and a["y"] < b["y"] + b["height"] and b["y"] < a["y"] + a["height"]
+        main_box = await pile.locator("app-body .player, app-body app-archived-player").first.bounding_box()
+        check("pile-up: slow presses never cover the main player",
+              not any(hit(bx, main_box) for bx in boxes))
+        for _ in range(6):
+            await pile.locator("button.consume").click()
+        check("pile-up: never more than six windows", await wins.count() <= 6)
+        await pile.get_by_role("button", name=re.compile("Close the pile")).click()
+        try:
+            await expect(wins).to_have_count(0, timeout=3000)
+            cleared = True
+        except AssertionError:
+            cleared = False
+        check("pile-up: 'Close the pile' closes them all", cleared)
+        await pile.context.close()
+
         # Widgets around the screen: medals, achievements and the mascot
         hud = await new_page(b)
         await hud.goto(BASE + "/", wait_until="networkidle")

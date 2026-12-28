@@ -49,6 +49,12 @@ authored as "Claude". The idea, the look and the original code are human-made.
   Danganronpa class trial). Preview with `/?encounter=…`.
 - **References in the console:** every moment, commercial, mascot line, meeting and widget
   logs what it nods to.
+- **Pile-up mode:** each press pops the playing clip out into its own window, still playing;
+  fast presses pile them on top of each other. Up to six at once (three on a phone).
+- Karmatic extras: moments, captions, commercials, mascot lines and meetings remember what
+  played recently (per browser) and don't repeat it; clip-themed picks are an occasional
+  bonus instead of the usual choice.
+- `examples/more-burger-clips.json`: 13 optional extra clips to bulk-import.
 - Sounds, all synthesised in the browser: a very quiet ambient murmur with the odd "alien
   voice", and a sound for each moment. On after the first click; off from the side menu.
 - "Karmatic" shuffle: every clip plays once before any repeats, a new round never starts
@@ -81,6 +87,8 @@ authored as "Claude". The idea, the look and the original code are human-made.
 - All data lives in `./data/burger/<part>` (`DATA_DIR`), root-only.
 - **No ports are published by default**; the file's comments (and the README) say how to
   open them, use a proxy or tunnel, or add HTTPS.
+- `EXTRA_SITE_URLS`: serve the site on more than one domain (password-reset links go back to
+  whichever one was used).
 - Creating the admin is a commented step in the file: `docker compose run --rm burger-setup
   --email …` asks for the password. `setup.sh` is optional (it can open the site on
   localhost for you). `docker-compose.build.yml` builds the images from source.

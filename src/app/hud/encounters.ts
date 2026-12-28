@@ -1,3 +1,4 @@
+import { RecentPicks, fresh } from '../karma';
 import { Reference } from '../references';
 import { MascotKind } from './mascot';
 
@@ -194,10 +195,7 @@ export const ENCOUNTERS: readonly Encounter[] = [
   },
 ];
 
-export function pickEncounter(
-  lastId: string | null,
-  random: () => number = Math.random,
-): Encounter {
-  const pool = ENCOUNTERS.filter((e) => e.id !== lastId);
-  return pool[Math.floor(random() * pool.length)] ?? ENCOUNTERS[0]!;
+/** A meeting that hasn't played lately. */
+export function pickEncounter(recent: RecentPicks, random: () => number = Math.random): Encounter {
+  return fresh(ENCOUNTERS, recent, (e) => e.id, random) ?? ENCOUNTERS[0]!;
 }

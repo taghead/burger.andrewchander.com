@@ -1,4 +1,5 @@
 import { Clip } from '../clips';
+import { RecentPicks, asList, fresh } from '../karma';
 
 export type EffectKind =
   | 'explode'
@@ -83,15 +84,19 @@ export function themedEffect(clip: Clip | null | undefined): EffectKind | null {
  */
 export function pickEffect(
   clip: Clip | null | undefined,
-  last: EffectKind | null,
+  recent: RecentPicks,
   random: () => number = Math.random,
 ): EffectKind | null {
   if (random() >= CHANCE) return null;
+  // A moment that fits the clip now and then, unless it played recently…
   const themed = themedEffect(clip);
-  if (themed && themed !== last && random() < 0.65) return themed;
-  const pool = EFFECTS.filter((e) => e !== last);
-  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? null;
+  if (themed && !asList(recent).includes(themed) && random() < THEMED) return themed;
+  // …otherwise one that hasn't played lately.
+  return fresh(EFFECTS, recent, (e) => e, random) ?? null;
 }
+
+/** How often a moment is picked to fit the clip (otherwise: anything not seen lately). */
+const THEMED = 0.35;
 
 /** The caption shown with each moment (short parody lines, all burger-themed). */
 export const CAPTIONS: Record<EffectKind, string[]> = {
