@@ -3,6 +3,15 @@
 
   @let playing = current();
   @if (playing[0]; as clip) {
+    <p class="now-playing" aria-live="polite">
+      @if (ad()) {
+        Coming up after the break: burger {{ index() + 1 }} out of {{ total() }}:
+      } @else {
+        Currently consuming burger {{ index() + 1 }} out of {{ total() }}:
+      }
+      <span class="title">{{ clip.title }}</span>
+    </p>
+
     @if (ad(); as a) {
       <app-commercial-break
         [ad]="a"
@@ -29,24 +38,36 @@
       }
     }
 
-    <p class="now-playing" aria-live="polite">
-      @if (ad()) {
-        Coming up after the break: burger {{ index() + 1 }} out of {{ total() }}:
-      } @else {
-        Currently consuming burger {{ index() + 1 }} out of {{ total() }}:
-      }
-      <span class="title">{{ clip.title }}</span>
-    </p>
-
     @if (total() > 1) {
-      <button class="consume" type="button" (click)="consumeAnother()">
-        Consume Another <span class="burger" aria-hidden="true">🍔</span>
-      </button>
-    }
-    @if (windows().length) {
-      <button class="close-all" type="button" (click)="closeAll()">
-        Close the pile ({{ windows().length }})
-      </button>
+      <!-- Pinned at the bottom centre, so it never moves. -->
+      <div class="consume-dock">
+        @switch (game.stage()) {
+          @case ('intro1') {
+            <p class="prompt" role="status">Psst… press me 🍔</p>
+          }
+          @case ('intro3') {
+            <p class="prompt" role="status">Now press me 3 times! ({{ game.introCount() }}/3)</p>
+          }
+        }
+        @for (p of game.pops(); track p.id) {
+          <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+          <span class="pop" aria-hidden="true" [style.--dx.px]="p.dx">{{ p.text }}</span>
+        }
+        <button
+          class="consume"
+          type="button"
+          [class]="'consume skin-' + game.skin()"
+          [class.beckon]="game.stage() === 'intro1' || game.stage() === 'intro3'"
+          (click)="consumeAnother()"
+        >
+          Consume Another <span class="burger" aria-hidden="true">🍔</span>
+        </button>
+        @if (windows().length) {
+          <button class="close-all" type="button" (click)="closeAll()">
+            Close the pile ({{ windows().length }})
+          </button>
+        }
+      </div>
     }
   } @else {
     <p class="now-playing">The burger kitchen is empty: no clips are configured.</p>

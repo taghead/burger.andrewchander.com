@@ -2,3 +2,6 @@
 # YouTube solver scripts (yt-dlp-ejs), so nothing is fetched at run time.
 # Keep it current: YouTube changes often. Dependabot watches this file.
 yt-dlp[default]==2026.12.12
+# Optional PO-token helper: used only when YTDLP_POT_URL points at a burger-pot
+# server (see docker-compose.yml); otherwise yt-dlp carries on without a token.
+bgutil-ytdlp-pot-provider==2.0.2

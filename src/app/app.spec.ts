@@ -39,6 +39,7 @@ describe('App', () => {
       'commercial',
       'mascot',
       'pile-up',
+      'burger',
       'submit',
       'feedback',
       'color',
@@ -47,7 +48,8 @@ describe('App', () => {
     expect(buttons[2]?.disabled).toBe(false); // the commercial breaks switch
     expect(buttons[3]?.disabled).toBe(false); // the mascot & pop-ups switch
     expect(buttons[4]?.disabled).toBe(false); // the pile-up switch
-    expect(buttons.slice(5).every((b) => b.disabled)).toBe(true);
+    expect(buttons[5]?.disabled).toBe(false); // the burger game switch
+    expect(buttons.slice(6).every((b) => b.disabled)).toBe(true);
   });
 
   it('serves the admin page at /login, and the player for unknown paths', async () => {

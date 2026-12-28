@@ -73,7 +73,7 @@ export function createWorker({ config, pool, log = console.log, download = downl
         });
       } else {
         log(`worker: downloading YouTube ${video.youtube_id}`);
-        source = await download(video.youtube_id, incoming, { maxBytes: config.maxUploadBytes, cookiesFile: config.ytdlpCookiesFile });
+        source = await download(video.youtube_id, incoming, { maxBytes: config.maxUploadBytes, cookiesFile: config.ytdlpCookiesFile, potUrl: config.ytdlpPotUrl });
       }
       log(`worker: converting ${video.kind} ${video.id}`);
       const result = await convert(source, output, { threads: config.workerThreads });

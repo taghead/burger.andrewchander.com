@@ -1,0 +1,164 @@
+@let stage = game.stage();
+
+@if (stage === 'play') {
+  <!-- Score panel -->
+  <section class="panel" aria-label="Burger game score">
+    <p class="score"><span class="label">Score</span> {{ fmt(game.score()) }}</p>
+    <p class="combo" [class.hot]="game.combo() >= 6">
+      <span class="label">Combo</span> {{ game.combo() }}
+      <b>×{{ multiplier(game.combo()) }}</b>
+    </p>
+    <p>
+      <span class="label">Best</span>
+      {{ fmt(game.best() > game.score() ? game.best() : game.score()) }}
+    </p>
+    <p class="bucks"><span class="label">Bun Bucks</span> 💰 {{ fmt(game.bucks()) }}</p>
+    @if (game.powered('frenzy')) {
+      <p class="power">🔥 Frenzy ×3</p>
+    }
+    @if (game.powered('sauce-rush')) {
+      <p class="power">🥫 Sauce Rush</p>
+    }
+    <button type="button" class="shop-button" (click)="shopOpen.set(true)">🛒 Shop</button>
+  </section>
+
+  @if (game.golden(); as g) {
+    <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+    <button
+      type="button"
+      class="golden"
+      [style.left.%]="g.x"
+      [style.top.%]="g.y"
+      aria-label="Golden burger: catch it for a power-up"
+      (click)="game.catchGolden()"
+    >
+      🍔
+    </button>
+  }
+
+  @if (game.news(); as n) {
+    @for (x of [n.id]; track x) {
+      <p class="news" role="status">{{ n.text }}</p>
+    }
+  }
+}
+
+@if (shopOpen()) {
+  <div class="backdrop" (click)="shopOpen.set(false)" aria-hidden="true"></div>
+  <section
+    #shopEl
+    class="shop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="shop-title"
+    tabindex="-1"
+  >
+    <div class="shop-head">
+      <h2 id="shop-title">Burger Shop</h2>
+      <p class="wallet">💰 {{ fmt(game.bucks()) }} Bun Bucks</p>
+      <button type="button" class="close" aria-label="Close the shop" (click)="shopOpen.set(false)">
+        ✕
+      </button>
+    </div>
+
+    <h3>Upgrades</h3>
+    <ul class="items">
+      @for (u of upgrades; track u.id) {
+        @let cost = game.nextCost(u.id);
+        <li>
+          <div>
+            <b>{{ u.name }}</b> <span class="level">lv {{ game.levels()[u.id] }}/{{ u.max }}</span>
+            <span class="effect">{{ u.effect }}</span>
+          </div>
+          @if (cost === null) {
+            <span class="maxed">Maxed</span>
+          } @else {
+            <button type="button" [disabled]="game.bucks() < cost" (click)="game.buyUpgrade(u.id)">
+              Buy · 💰 {{ fmt(cost) }}
+            </button>
+          }
+        </li>
+      }
+    </ul>
+
+    <h3>Button skins</h3>
+    <ul class="items">
+      @for (s of skinList; track s.id) {
+        @let owned = game.skins().includes(s.id);
+        <li>
+          <div>
+            <b>{{ s.name }}</b>
+            <span class="swatch" [class]="'swatch skin-' + s.id" aria-hidden="true">🍔</span>
+          </div>
+          @if (game.skin() === s.id) {
+            <span class="maxed">Wearing</span>
+          } @else {
+            <button
+              type="button"
+              [disabled]="!owned && game.bucks() < s.cost"
+              (click)="game.useSkin(s.id)"
+            >
+              {{ owned ? 'Wear' : 'Buy · 💰 ' + fmt(s.cost) }}
+            </button>
+          }
+        </li>
+      }
+    </ul>
+
+    <p class="how">
+      Press fast to build a combo (×0.5 every 5 presses, up to ×6). When the combo drops, the run's
+      score counts for your best. Catch golden burgers for power-ups.
+    </p>
+    <button type="button" class="reset" (click)="reset()">
+      {{ confirmReset() ? 'Really reset? Click again' : 'Reset progress' }}
+    </button>
+  </section>
+}
+
+@if (stage === 'story') {
+  @let p = story[page()]!;
+  <section
+    #storyEl
+    class="story"
+    role="dialog"
+    aria-modal="true"
+    aria-label="The legend of the burger"
+    tabindex="-1"
+    (click)="next()"
+    (keydown.enter)="next()"
+    (keydown.space)="$event.preventDefault(); next()"
+  >
+    @for (i of [page()]; track i) {
+      <div class="frame" [class]="'frame art-' + p.art">
+        <div class="art" aria-hidden="true">
+          @switch (p.art) {
+            @case ('glow') {
+              <span class="big">🍔</span>
+            }
+            @case ('dark') {
+              <span class="leaves">🥬 🥗 🥬</span>
+            }
+            @case ('lone') {
+              <app-mascot class="lone" kind="buddy" />
+            }
+            @case ('button') {
+              <span class="btn">Consume<br />Another</span>
+            }
+            @case ('horde') {
+              <span class="horde">🍔🍔🍔🍔🍔</span>
+            }
+          }
+        </div>
+        <p class="text">{{ p.text }}</p>
+      </div>
+    }
+    <p class="dots" aria-hidden="true">
+      @for (s of story; track $index) {
+        <span [class.on]="$index === page()"></span>
+      }
+    </p>
+    <button type="button" class="skip" (click)="$event.stopPropagation(); skipStory()">
+      Skip ▸▸
+    </button>
+  </section>
+}

@@ -3,6 +3,8 @@ import { EffectsLayer } from './effects/effects';
 import { AdBreaks } from './commercials/ads';
 import { Hud, HudLayer } from './hud/hud';
 import { PileUp } from './body/pileup';
+import { Game } from './game/game';
+import { GameLayer } from './game/game-layer';
 import { Sound } from './effects/sound.service';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
@@ -24,6 +26,7 @@ import { VisualizerBackground } from './visualizer/visualizer-background';
     BootIntro,
     EffectsLayer,
     HudLayer,
+    GameLayer,
   ],
   templateUrl: './app.html',
   styleUrl: './app.sass',
@@ -33,6 +36,7 @@ export class App {
   protected readonly ads = inject(AdBreaks);
   protected readonly hud = inject(Hud);
   protected readonly pileup = inject(PileUp);
+  protected readonly game = inject(Game);
   protected readonly comingSoon: { icon: IconName; label: string }[] = [
     { icon: 'add_to_photos', label: 'submit video' },
     { icon: 'feedback', label: 'feedback' },

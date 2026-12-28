@@ -123,6 +123,7 @@ services:
       # If YouTube blocks downloads from your server, export cookies.txt from a browser
       # signed in to YouTube, put it at ${DATA_DIR}/api-secrets/youtube-cookies.txt and set:
       YTDLP_COOKIES_FILE: ${YTDLP_COOKIES_FILE:-}
+      YTDLP_POT_URL: ${YTDLP_POT_URL:-}
     volumes:
       - ${DATA_DIR:-./data/burger}/media:/data/media
       - ${DATA_DIR:-./data/burger}/api-secrets:/secrets:ro
@@ -284,3 +285,19 @@ services:
     mem_limit: 128m
     depends_on:
       burger-init: { condition: service_completed_successfully }
+
+  # Optional: a PO-token helper that can help YouTube downloads when YouTube blocks your
+  # server's IP ("confirm you're not a bot"). Not guaranteed; cookies are the sure fix
+  # (YTDLP_COOKIES_FILE). To try it, add to .env:
+  #   COMPOSE_PROFILES=pot
+  #   YTDLP_POT_URL=http://burger-pot:4416
+  # then `docker compose up -d` and press Retry on the failed clips.
+  burger-pot:
+    <<: *hardening
+    container_name: burger-pot
+    image: brainicism/bgutil-ytdlp-pot-provider:2.0.2-deno
+    profiles: [pot]
+    init: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    mem_limit: 512m

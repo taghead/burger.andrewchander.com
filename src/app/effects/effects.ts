@@ -78,6 +78,8 @@ export class Effects {
 
   /** Maybe set off a moment that fits the clip about to play. */
   maybe(clip: Clip | null | undefined): void {
+    // Never cut a moment short (the walking girl used to vanish on the next press).
+    if (this.current()) return;
     const kind = pickEffect(clip, this.recentKinds.list);
     if (kind) this.play(kind);
   }

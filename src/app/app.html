@@ -2,6 +2,7 @@
 <app-boot-intro />
 <app-effects-layer />
 <app-hud />
+<app-game-layer />
 <app-header (menuToggle)="drawer.toggle()" />
 
 <mat-drawer-container [hasBackdrop]="true">
@@ -47,6 +48,15 @@
       >
         <app-icon name="layers" /> pile-up mode
         <small>{{ pileup.enabled() ? 'on' : 'off' }}</small>
+      </button>
+      <button
+        class="blade-item"
+        type="button"
+        [attr.aria-pressed]="game.stage() !== 'off'"
+        (click)="game.toggle()"
+      >
+        <app-icon name="trophy" /> burger game
+        <small>{{ game.stage() !== 'off' ? 'on' : 'off' }}</small>
       </button>
       @for (item of comingSoon; track item.label) {
         <button class="blade-item" type="button" disabled>

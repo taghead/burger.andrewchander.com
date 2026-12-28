@@ -3,7 +3,8 @@
   flex-direction: column
   align-items: center
   gap: 1.25rem
-  padding: 2rem 1rem 3rem
+  // room at the bottom for the pinned button
+  padding: 2rem 1rem 9rem
   text-align: center
 
 h1
@@ -15,7 +16,8 @@ h1
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6)
 
 .player
-  width: min(720px, 100%)
+  // small enough that the pinned button below never covers it
+  width: min(720px, 100%, calc((100vh - 430px) * 16 / 9))
   aspect-ratio: 16 / 9
   border-radius: 12px
   overflow: hidden
@@ -71,14 +73,70 @@ iframe
       transform: none
 
 // ---- pile-up windows ----
-// The button always stays above the pile, so it can never be covered.
-.consume, .close-all
-  position: relative
+// The button is pinned at the bottom centre and stays above the pile.
+.consume-dock
+  position: fixed
+  left: 50%
+  bottom: 22px
   z-index: 10000
+  translate: -50% 0
+  display: grid
+  justify-items: center
+.prompt
+  position: absolute
+  bottom: calc(100% + 10px)
+  width: max-content
+  max-width: 80vw
+  margin: 0
+  padding: 0.45rem 0.85rem
+  border-radius: 14px
+  background: #fffdf5
+  color: #2b1a0a
+  font: 700 0.95rem Roboto, sans-serif
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5)
+  animation: nudge 1s ease-in-out infinite alternate
+  &::after
+    content: ''
+    position: absolute
+    left: 50%
+    top: 100%
+    border: 8px solid transparent
+    border-top-color: #fffdf5
+    translate: -50% 0
+.consume.beckon
+  box-shadow: 0 0 0 0 rgba(255, 213, 79, 0.8)
+  animation: beckon 1.2s ease-out infinite
+.pop
+  position: absolute
+  bottom: 70%
+  left: 50%
+  color: #ffe082
+  font: 900 1.3rem Impact, 'Arial Black', sans-serif
+  text-shadow: 0 0 8px #ff8f00, 2px 2px 0 #000
+  pointer-events: none
+  animation: pop-up 0.9s ease-out both
+
+@keyframes nudge
+  to
+    translate: 0 -5px
+@keyframes beckon
+  to
+    box-shadow: 0 0 0 22px rgba(255, 213, 79, 0)
+@keyframes pop-up
+  from
+    transform: translate(-50%, 0) scale(0.6)
+    opacity: 1
+  to
+    transform: translate(calc(-50% + var(--dx, 0px)), -70px) scale(1.15)
+    opacity: 0
 
 .close-all
-  display: block
-  margin: 0.75rem auto 0
+  // beside the pinned button
+  position: absolute
+  left: calc(100% + 14px)
+  top: 50%
+  translate: 0 -50%
+  width: max-content
   padding: 0.35rem 0.9rem
   border: 1px solid rgba(255, 255, 255, 0.5)
   border-radius: 999px
@@ -150,5 +208,5 @@ iframe
     transform: scale(0.3)
 
 @media (prefers-reduced-motion: reduce)
-  .pile-window
+  .pile-window, .prompt, .consume.beckon, .pop
     animation: none

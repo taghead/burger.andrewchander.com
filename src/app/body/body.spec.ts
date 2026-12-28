@@ -7,10 +7,12 @@ describe('Body', () => {
   beforeEach(() => {
     localStorage.setItem('burger.ads', 'off');
     localStorage.setItem('burger.pileup', 'off');
+    localStorage.setItem('burger.game.v1', JSON.stringify({ stage: 'off' }));
   });
   afterEach(() => {
     localStorage.removeItem('burger.ads');
     localStorage.removeItem('burger.pileup');
+    localStorage.removeItem('burger.game.v1');
   });
 
   async function render() {

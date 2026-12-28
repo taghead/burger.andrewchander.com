@@ -50,6 +50,14 @@ kept as historical records.
   Switch them off with *mascot & pop-ups* in the side menu.
 - **What's that a reference to?** Open the browser console: every moment, commercial,
   mascot line, meeting and widget is logged as it appears, with the work it nods to.
+- **The burger game:** the first visit asks you to press the button, then press it three
+  times, then plays a short (skippable) story. After that, spam *Consume Another*: presses
+  score points, fast presses build a combo (up to ×6), and your best run is the high score.
+  Points are also Bun Bucks for the shop: upgrades (Bigger Spatula, Grill Assistant, Combo
+  Sauce, Cheese Magnet) and button skins. Catch golden burgers for power-ups (Frenzy ×3,
+  Sauce Rush, Jackpot). While spamming, the clip changes at most every ~1.2 s and there are no
+  commercial breaks. The button is pinned at the bottom centre so it never moves. Switch the
+  game off with *burger game* in the side menu; progress is saved in your browser.
 - **Pile-up mode:** every press of *Consume Another* leaves the clip that was playing in its
   own little window somewhere else on screen, still playing, so the burgers pile up. Normal
   presses find free space around the player; press fast enough and they start landing on top
@@ -209,8 +217,14 @@ playlist are in [docs/dead-links.md](docs/dead-links.md), with a ready-made
   library) and then play from your server: *"Playing a copy saved on this server · watch on
   YouTube"*. Until then, or if a download fails, they play from YouTube's embed.
   Set `YOUTUBE_DOWNLOAD=false` to keep embeds only. Downloading may be against YouTube's
-  terms, so make sure you're allowed to host the clips. If YouTube blocks your server
-  ("confirm you're not a bot"), see `YTDLP_COOKIES_FILE` in [`.env.example`](.env.example).
+  terms, so make sure you're allowed to host the clips.
+- **"Confirm you're not a bot"?** That's YouTube blocking your server's IP address (common
+  for home servers and VPSes), not the video. The sure fix is cookies: export `cookies.txt`
+  from a browser signed in to YouTube, save it as `data/burger/api-secrets/youtube-cookies.txt`,
+  set `YTDLP_COOKIES_FILE=/secrets/youtube-cookies.txt` in `.env`, `docker compose up -d`, then
+  *Retry* the clips. A cookie-free thing to try first: the optional `burger-pot` PO-token
+  helper (`COMPOSE_PROFILES=pot` and `YTDLP_POT_URL=http://burger-pot:4416` in `.env`). It
+  helps on some IPs but isn't guaranteed.
 
 ### Cloudflare Zero Trust (optional second lock)
 

@@ -140,6 +140,59 @@ async def main():
               await brk.count() == 0 and await ads.evaluate("localStorage.getItem('burger.ads')") == "off")
         await ads.context.close()
 
+        # The burger game: onboarding, the story, scoring and the shop
+        gm = await new_page(b, keep_game=True)
+        await gm.goto(BASE + "/", wait_until="networkidle")
+        btn = gm.locator("button.consume")
+        box1 = await btn.bounding_box()
+        check("first visit: the button asks to be pressed",
+              "press me" in (await gm.locator(".consume-dock .prompt").inner_text()))
+        await btn.click()
+        try:
+            await expect(gm.locator(".consume-dock .prompt")).to_contain_text("3 times", timeout=3000)
+            asked = True
+        except AssertionError:
+            asked = False
+        check("…then asks for three more presses", asked)
+        for _ in range(3):
+            await btn.click()
+        story = gm.get_by_role("dialog", name="The legend of the burger")
+        try:
+            await expect(story).to_be_visible(timeout=3000)
+            told = True
+        except AssertionError:
+            told = False
+        check("…then a story plays", told)
+        await gm.keyboard.press("Escape")
+        try:
+            await expect(story).to_have_count(0, timeout=3000)
+            skipped = True
+        except AssertionError:
+            skipped = False
+        check("the story can be skipped (Esc)", skipped)
+        box2 = await btn.bounding_box()
+        centre = lambda bx: (bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2)
+        (x1, y1), (x2, y2) = centre(box1), centre(box2)
+        check("the button stays in the same place", abs(x1 - x2) < 2 and abs(y1 - y2) < 2)
+        for _ in range(12):
+            await btn.click(delay=5)
+        score = gm.get_by_role("region", name="Burger game score")
+        text = await score.inner_text()
+        check("spamming scores points and builds a combo",
+              "COMBO" in text.upper() and await gm.evaluate("JSON.parse(localStorage.getItem('burger.game.v1')).bucks") >= 12)
+        await score.get_by_role("button", name=re.compile("Shop")).click()
+        shop = gm.get_by_role("dialog", name="Burger Shop")
+        try:
+            await expect(shop).to_be_visible(timeout=3000)
+            await expect(shop.get_by_text("Bigger Spatula")).to_be_visible()
+            await expect(shop.get_by_text("Solid gold")).to_be_visible()
+            shopped = True
+        except AssertionError:
+            shopped = False
+        check("the shop opens, with upgrades and skins", shopped)
+        await gm.keyboard.press("Escape")
+        await gm.context.close()
+
         # Pile-up: each press pops the playing clip out into its own window
         pile = await new_page(b, keep_pileup=True)
         await pile.goto(BASE + "/", wait_until="networkidle")

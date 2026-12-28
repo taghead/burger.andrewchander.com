@@ -49,6 +49,12 @@ authored as "Claude". The idea, the look and the original code are human-made.
   Danganronpa class trial). Preview with `/?encounter=…`.
 - **References in the console:** every moment, commercial, mascot line, meeting and widget
   logs what it nods to.
+- **The burger game:** first-visit onboarding (press once, press three times, a short
+  skippable story), then score, combos, a high score, golden-burger power-ups and a shop
+  (upgrades and button skins, paid in Bun Bucks). *Consume Another* is pinned at the bottom
+  centre. Burger moments are no longer cut short by the next press.
+- Optional `burger-pot` PO-token helper for YouTube downloads, and a clearer message when
+  YouTube blocks the server's IP.
 - **Pile-up mode:** each press pops the playing clip out into its own window, still playing;
   fast presses pile them on top of each other. Up to six at once (three on a phone).
 - Karmatic extras: moments, captions, commercials, mascot lines and meetings remember what

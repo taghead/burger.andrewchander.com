@@ -50,6 +50,8 @@ export function loadConfig() {
     youtubeDownload: flag('YOUTUBE_DOWNLOAD', true),
     // Netscape-format cookies for yt-dlp, if YouTube blocks this server (see README).
     ytdlpCookiesFile: process.env.YTDLP_COOKIES_FILE || null,
+    // The optional PO-token helper (burger-pot), e.g. http://burger-pot:4416.
+    ytdlpPotUrl: process.env.YTDLP_POT_URL || null,
     workerThreads: int('WORKER_THREADS', 2, { max: 64 }),
     workerPollMs: int('WORKER_POLL_MS', 5000, { min: 100, max: 600_000 }),
     seedFile: process.env.SEED_FILE ?? new URL('../seed/videos.json', import.meta.url).pathname,

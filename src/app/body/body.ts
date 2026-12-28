@@ -15,6 +15,7 @@ import { CommercialBreak } from '../commercials/commercial-break';
 import { Effects } from '../effects/effects';
 import { Sound } from '../effects/sound.service';
 import { Hud } from '../hud/hud';
+import { Game } from '../game/game';
 import { AD_REFS, logReference } from '../references';
 import { ShuffleBag } from '../shuffle-bag';
 import { embedUrl } from '../videos';
@@ -48,6 +49,7 @@ export class Body {
   private readonly hud = inject(Hud);
   protected readonly ads = inject(AdBreaks);
   protected readonly pileup = inject(PileUp);
+  protected readonly game = inject(Game);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Clips popped out by pile-up, oldest first. */
@@ -123,6 +125,9 @@ export class Body {
     // Pressed again during a break: no second ad, straight on to another clip.
     const inBreak = this.ad() !== null;
     this.hud.consumed();
+    // The game scores every press; while spamming, the clip changes only now and then.
+    const press = this.game.press();
+    if (!press.changeClip) return;
     const now = Date.now();
     this.streak = now - this.lastPress <= FAST_MS ? this.streak + 1 : 1;
     this.lastPress = now;
@@ -131,7 +136,7 @@ export class Body {
     if (this.pileup.enabled() && !inBreak && playing) this.popOut(playing);
     this.index.set(this.pick(this.clips()));
     const next = this.clips()[this.index()];
-    if (this.ads.enabled() && !inBreak) {
+    if (this.ads.enabled() && press.allowAd && !inBreak) {
       this.startBreak(next);
     } else {
       this.endBreak();
@@ -178,8 +183,10 @@ export class Body {
       .querySelector('.player, app-archived-player, app-commercial-break')
       ?.getBoundingClientRect();
     const piling = this.streak >= OVERLAP_STREAK;
+    // Never over the button, the score panel or the mascot.
     const keepClear = [
       ...this.host.nativeElement.querySelectorAll('button.consume, button.close-all'),
+      ...document.querySelectorAll('app-game-layer .panel, app-hud .buddy'),
     ].map((b) => {
       const r = b.getBoundingClientRect();
       return { x: r.x, y: r.y, w: r.width, h: r.height };

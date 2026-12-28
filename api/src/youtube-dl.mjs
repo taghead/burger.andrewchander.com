@@ -14,9 +14,11 @@ import { run } from './media.mjs';
 
 export const ytdlpBin = () => process.env.YTDLP_BIN || 'yt-dlp';
 
-export async function downloadYouTube(id, outDir, { maxBytes, timeoutMs = 30 * 60 * 1000, cookiesFile } = {}) {
-  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error('invalid YouTube id');
-  const stem = `yt-${id}-${Date.now()}`;
+/** Only a plain http(s)://host[:port] address is accepted for the PO-token server. */
+export const POT_URL = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/?$/;
+
+/** yt-dlp's arguments (exported for tests). */
+export function ytdlpArgs(id, outDir, stem, { maxBytes, cookiesFile, potUrl } = {}) {
   const args = [
     '--ignore-config', '--no-cache-dir', '--no-playlist', '--no-progress', '--no-warnings',
     '--js-runtimes', 'node', '--no-remote-components',
@@ -29,7 +31,16 @@ export async function downloadYouTube(id, outDir, { maxBytes, timeoutMs = 30 * 6
     '-o', join(outDir, `${stem}.%(ext)s`),
   ];
   if (cookiesFile) args.push('--cookies', cookiesFile);
+  // A PO token from the optional burger-pot helper (bgutil-ytdlp-pot-provider).
+  if (potUrl && POT_URL.test(potUrl)) args.push('--extractor-args', `youtubepot-bgutilhttp:base_url=${potUrl.replace(/\/$/, '')}`);
   args.push('--', `https://www.youtube.com/watch?v=${id}`);
+  return args;
+}
+
+export async function downloadYouTube(id, outDir, { maxBytes, timeoutMs = 30 * 60 * 1000, cookiesFile, potUrl } = {}) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error('invalid YouTube id');
+  const stem = `yt-${id}-${Date.now()}`;
+  const args = ytdlpArgs(id, outDir, stem, { maxBytes, cookiesFile, potUrl });
   try {
     await run(ytdlpBin(), args, { timeoutMs, env: { ...process.env, HOME: '/tmp', PYTHONDONTWRITEBYTECODE: '1' } });
   } catch (err) {
@@ -50,7 +61,7 @@ async function cleanup(dir, stem) {
 function friendly(err) {
   const text = String(err.stderr ?? err.message);
   if (/confirm you.?re not a bot|Sign in to confirm/i.test(text)) {
-    return 'YouTube asked to confirm this server is not a bot; set YTDLP_COOKIES_FILE (see README) or upload a copy';
+    return "YouTube blocked this server's IP address (\"confirm you're not a bot\"), not the video; set YTDLP_COOKIES_FILE (see README), try the burger-pot helper, or upload a copy";
   }
   if (/Private video|This video is private/i.test(text)) return 'the video is private';
   if (/Video unavailable|has been removed|does not exist|account associated with this video has been terminated/i.test(text)) {
