@@ -19,7 +19,7 @@ type Access =
  * The admin area at /login. Everything sign-in related lives under this path
  * (page, auth server at /login/auth/v1, admin API at /login/api), so it can be
  * put behind an extra gate such as Cloudflare Access / Zero Trust.
- * There is no sign-up: admins are created with `docker compose run --rm setup` (or setup.sh).
+ * There is no sign-up: admins are created with `docker compose run --rm burger-setup` (or setup.sh).
  */
 @Component({
   selector: 'app-admin-page',

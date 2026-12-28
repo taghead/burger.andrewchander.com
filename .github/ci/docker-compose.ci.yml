@@ -4,13 +4,13 @@
 # swaps yt-dlp for a stand-in so tests never depend on YouTube itself.
 # (Relative paths resolve from the project folder, i.e. the repo root.)
 services:
-  web:
+  burger-web:
     ports:
       - "127.0.0.1:8080:8080"
-  mail:
+  burger-mail:
     ports:
       - "127.0.0.1:8025:8025"
-  worker:
+  burger-worker:
     environment:
       YTDLP_BIN: /fake/fake-ytdlp.sh
       FAKE_YTDLP_CLIP: /fake/archived-clip.webm

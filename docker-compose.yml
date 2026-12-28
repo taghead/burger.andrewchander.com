@@ -8,7 +8,7 @@
 #
 # ---- 1. Reach the site ------------------------------------------------------------
 # No ports are published by default, so nothing is reachable until you choose how:
-#   • On this machine only: uncomment the `ports:` lines under `web` (and `mail` for
+#   • On this machine only: uncomment the `ports:` lines under `burger-web` (and `burger-mail` for
 #     the email viewer) below, then `docker compose up -d` again. Site: http://localhost:8080
 #   • Through a reverse proxy or Cloudflare Tunnel: put it on this stack's network
 #     and point it at http://burger-web:8080 (no ports needed). Set TRUSTED_PROXIES.
@@ -16,7 +16,7 @@
 #   Then set SITE_URL in .env to the address people use (links in emails point there).
 #
 # ---- 2. Create your admin account -------------------------------------------------
-#   docker compose run --rm setup --email you@example.com
+#   docker compose run --rm burger-setup --email you@example.com
 # It asks for a password (hidden, at least 10 characters). Run it again to reset a
 # password; `--list` shows admins, `--remove you@example.com` removes one.
 # Then sign in at <your site>/login. (setup.sh in the repo does steps 1 and 2 for you.)
@@ -48,7 +48,7 @@ x-api-image: &api-image ${BURGER_API_IMAGE:-ghcr.io/taghead/burger.andrewchander
 
 services:
   # ---------------- the website (nginx) ----------------
-  web:
+  burger-web:
     <<: *hardening
     container_name: burger-web
     image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
@@ -58,9 +58,9 @@ services:
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
       # Local sign-in, used only when SUPABASE_URL is empty. Served under /login/auth/v1.
-      LOCAL_AUTH_URL: http://auth:9999
+      LOCAL_AUTH_URL: http://burger-auth:9999
       # Video library API: public playlist at /api/, admin at /login/api/.
-      API_URL: http://api:3000
+      API_URL: http://burger-api:3000
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
@@ -72,7 +72,7 @@ services:
     pids_limit: 100
     mem_limit: 256m
     depends_on:
-      init: { condition: service_completed_successfully }
+      burger-init: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -81,16 +81,16 @@ services:
       start_period: 5s
 
   # ---------------- video library API ----------------
-  api:
+  burger-api:
     <<: *hardening
     container_name: burger-api
     image: *api-image
     environment: &api-env
-      DB_HOST: db
+      DB_HOST: burger-db
       DB_PASSWORD_FILE: /secrets/db_password
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-      LOCAL_AUTH_URL: http://auth:9999
+      LOCAL_AUTH_URL: http://burger-auth:9999
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
       MAX_IMPORT_MB: ${MAX_IMPORT_MB:-4096}
       YOUTUBE_DOWNLOAD: ${YOUTUBE_DOWNLOAD:-true}
@@ -103,7 +103,7 @@ services:
     pids_limit: 100
     mem_limit: 256m
     depends_on:
-      db: { condition: service_healthy }
+      burger-db: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
       interval: 30s
@@ -112,7 +112,7 @@ services:
       start_period: 20s
 
   # ---------------- media worker: converts uploads to WebM, downloads YouTube clips ----------------
-  worker:
+  burger-worker:
     <<: *hardening
     container_name: burger-worker
     image: *api-image
@@ -134,10 +134,10 @@ services:
     healthcheck:
       disable: true # no web server here (the image's check is for the API)
     depends_on:
-      api: { condition: service_healthy } # the API applies database migrations first
+      burger-api: { condition: service_healthy } # the API applies database migrations first
 
   # ---------------- auth server (Supabase GoTrue) ----------------
-  auth:
+  burger-auth:
     <<: *hardening
     container_name: burger-auth
     image: supabase/auth:v2.200.0
@@ -150,7 +150,7 @@ services:
       GOTRUE_URI_ALLOW_LIST: ${SITE_URL:-http://localhost:8080}/**
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_NAMESPACE: auth
-      # Only admins sign in; `docker compose run --rm setup` creates them. Nobody can sign up.
+      # Only admins sign in; `docker compose run --rm burger-setup` creates them. Nobody can sign up.
       GOTRUE_DISABLE_SIGNUP: "true"
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
@@ -170,7 +170,7 @@ services:
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
       # Email (password resets). Defaults to Mailpit; set SMTP_* in .env for real mail.
-      GOTRUE_SMTP_HOST: ${SMTP_HOST:-mail}
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-burger-mail}
       GOTRUE_SMTP_PORT: ${SMTP_PORT:-1025}
       GOTRUE_SMTP_USER: ${SMTP_USER:-}
       GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
@@ -183,7 +183,7 @@ services:
     pids_limit: 100
     mem_limit: 256m
     depends_on:
-      db: { condition: service_healthy }
+      burger-db: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9999/health"]
       interval: 30s
@@ -192,7 +192,7 @@ services:
       start_period: 20s
 
   # ---------------- PostgreSQL ----------------
-  db:
+  burger-db:
     <<: *hardening
     container_name: burger-db
     image: postgres:17-alpine
@@ -211,7 +211,7 @@ services:
     mem_limit: 512m
     shm_size: 128m
     depends_on:
-      init: { condition: service_completed_successfully }
+      burger-init: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d burger"]
       interval: 5s
@@ -219,7 +219,7 @@ services:
       retries: 20
 
   # ---------------- one-shot: folders and random secrets ----------------
-  init:
+  burger-init:
     container_name: burger-init
     image: *api-image
     command: ["node", "src/init.mjs"]
@@ -238,18 +238,18 @@ services:
       disable: true
 
   # ---------------- one-off: create or manage admins ----------------
-  #   docker compose run --rm setup --email you@example.com
-  setup:
+  #   docker compose run --rm burger-setup --email you@example.com
+  burger-setup:
     container_name: burger-setup
     profiles: ["setup"]
     image: *api-image
     entrypoint: ["node", "src/setup-admin.mjs"]
     environment:
-      DB_HOST: db
+      DB_HOST: burger-db
       DB_PASSWORD_FILE: /secrets/api_db_password
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-      LOCAL_AUTH_URL: http://auth:9999
+      LOCAL_AUTH_URL: http://burger-auth:9999
       AUTH_JWT_SECRET_FILE: /secrets/jwt_secret # signs a 5-minute admin token for the auth server
     volumes:
       - ${DATA_DIR:-./data/burger}/secrets:/secrets:ro
@@ -260,11 +260,11 @@ services:
     healthcheck:
       disable: true
     depends_on:
-      db: { condition: service_healthy }
-      auth: { condition: service_healthy }
+      burger-db: { condition: service_healthy }
+      burger-auth: { condition: service_healthy }
 
   # ---------------- Mailpit: catches emails (password resets) ----------------
-  mail:
+  burger-mail:
     <<: *hardening
     container_name: burger-mail
     image: axllent/mailpit:v1.35.1
@@ -282,4 +282,4 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=32m
     mem_limit: 128m
     depends_on:
-      init: { condition: service_completed_successfully }
+      burger-init: { condition: service_completed_successfully }

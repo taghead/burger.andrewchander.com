@@ -73,13 +73,13 @@ docker compose up -d
 
 **1. Open it.** No ports are published until you choose:
 
-- *On this machine:* uncomment the `ports:` lines under `web` (and `mail` for the email
+- *On this machine:* uncomment the `ports:` lines under `burger-web` (and `burger-mail` for the email
   viewer) in `docker-compose.yml`, or create a `docker-compose.override.yml`:
   ```yaml
   services:
-    web:
+    burger-web:
       ports: ["127.0.0.1:8080:8080"]
-    mail:
+    burger-mail:
       ports: ["127.0.0.1:8025:8025"]
   ```
   then `docker compose up -d` again. Site: http://localhost:8080, emails: http://localhost:8025.
@@ -92,7 +92,7 @@ Set `SITE_URL` in `.env` to the address people use: links in reset emails point 
 **2. Create your admin:**
 
 ```bash
-docker compose run --rm setup --email you@example.com
+docker compose run --rm burger-setup --email you@example.com
 ```
 
 It asks for a password (hidden, at least 10 characters). Run it again to reset a password;
@@ -185,8 +185,8 @@ it. With Cloudflare (Tunnel or proxied DNS), add a **Zero Trust → Access → A
 ### Using hosted Supabase instead
 
 Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env` and sign-in uses your Supabase project
-(the local `auth` service then sits idle). Create the user in Supabase, then
-`docker compose run --rm setup --email you@example.com` marks it as an admin. The clip
+(the local `burger-auth` service then sits idle). Create the user in Supabase, then
+`docker compose run --rm burger-setup --email you@example.com` marks it as an admin. The clip
 library still lives in the local database.
 
 ### Configuration
@@ -310,7 +310,7 @@ locked down, because Pages can't send custom headers:
 
 **Admin area and uploads**
 - Sign-up is off; admins come only from `setup.sh`. The admin API checks every request's token with the sign-in server and requires a confirmed email on the admin list.
-- The auth server's own admin endpoints are never reachable through the site. The JWT signing key is only in the auth server and the one-off `setup` container; the API never sees it (it has its own secrets volume with just its database password).
+- The auth server's own admin endpoints are never reachable through the site. The JWT signing key is only in the auth server and the one-off `burger-setup` container; the API never sees it (it has its own secrets volume with just its database password).
 - `./data/burger` is root-only (0700); secrets are generated on first start by `burger-init`, which has no network.
 - Each service has its own least-privilege database role (`auth_admin` → schema `auth`, `burger_api` → schema `burger`); random passwords are generated on first start.
 - Uploads are streamed to disk, stopped at the size limit, identified by their first bytes (not name or declared type), saved under random UUID names and served only by that exact pattern with a video content type, `nosniff` and `media-src 'self'`. Failed or interrupted uploads leave nothing behind.

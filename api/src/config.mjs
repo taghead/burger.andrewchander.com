@@ -31,13 +31,13 @@ export function loadConfig() {
   return {
     port: int('PORT', 3000, { max: 65535 }),
     db: {
-      host: process.env.DB_HOST ?? 'db',
+      host: process.env.DB_HOST ?? 'burger-db',
       port: int('DB_PORT', 5432, { max: 65535 }),
       database: process.env.DB_NAME ?? 'burger',
       user: process.env.DB_USER ?? 'burger_api',
       password: secret('DB_PASSWORD_FILE', 'DB_PASSWORD'),
     },
-    // Where the API checks access tokens: the local auth server (http://auth:9999)
+    // Where the API checks access tokens: the local auth server (http://burger-auth:9999)
     // or a hosted Supabase project (https://<ref>.supabase.co/auth/v1).
     authUrl,
     authApiKey: process.env.AUTH_APIKEY || (supabaseUrl ? (process.env.SUPABASE_ANON_KEY ?? '') : ''),

@@ -7,16 +7,16 @@
 #                SMTP_HOST=… etc. so reset emails reach real inboxes (see .env.example)
 #   3. export COMPOSE_FILE=docker-compose.yml:examples/docker-compose.https.yml
 #      docker compose up -d
-#      docker compose run --rm setup --email you@example.com
+#      docker compose run --rm burger-setup --email you@example.com
 #
 # Optional: protect https://DOMAIN/login* with Cloudflare Zero Trust (Access).
 
 services:
-  caddy:
+  burger-caddy:
     container_name: burger-caddy
     image: caddy:2-alpine
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to web:8080
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to burger-web:8080
     ports:
       - "80:80"
       - "443:443"
@@ -31,9 +31,9 @@ services:
     cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
     depends_on:
-      web: { condition: service_healthy }
+      burger-web: { condition: service_healthy }
 
-  web:
+  burger-web:
     environment:
       # Only Caddy's fixed address may set X-Forwarded-For, so rate limits and
       # logs see each visitor's real IP and nobody else can spoof it.

@@ -2,13 +2,13 @@
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 # setup.sh uses it automatically when the published images can't be pulled.
 services:
-  web:
+  burger-web:
     build: .
-  api:
+  burger-api:
     build: { context: ., dockerfile: api/Dockerfile }
-  worker:
+  burger-worker:
     build: { context: ., dockerfile: api/Dockerfile }
-  init:
+  burger-init:
     build: { context: ., dockerfile: api/Dockerfile }
-  setup:
+  burger-setup:
     build: { context: ., dockerfile: api/Dockerfile }

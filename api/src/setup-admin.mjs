@@ -55,7 +55,7 @@ function askHidden(question) {
 
 async function readStdin() {
   if (process.stdin.isTTY) {
-    // Interactive (docker compose run --rm setup --email …): ask twice, hidden.
+    // Interactive (docker compose run --rm burger-setup --email …): ask twice, hidden.
     for (;;) {
       const first = await askHidden(`Password (at least ${MIN_PASSWORD} characters): `);
       if (first.length < MIN_PASSWORD) {

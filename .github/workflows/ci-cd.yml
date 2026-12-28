@@ -234,7 +234,7 @@ jobs:
           docker compose up -d --no-build
           for _ in $(seq 1 90); do
             ok=1
-            for svc in db auth api web; do
+            for svc in burger-db burger-auth burger-api burger-web; do
               state=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")" 2>/dev/null || echo missing)
               [ "$state" = healthy ] || ok=0
             done
@@ -257,14 +257,14 @@ jobs:
           # (not in an anonymous volume inside the init container).
           test "$(sudo stat -c %u "$DATA_DIR/media")" = 1000
           test "$(sudo stat -c %u:%a "$DATA_DIR/media/incoming")" = 1000:700
-          if docker compose logs api worker | grep -q "is not writable"; then
+          if docker compose logs burger-api burger-worker | grep -q "is not writable"; then
             echo "::error title=Media folder::the API or worker can't write the media folder"; false
           fi
 
           # Create the admin as the compose file's comments say (password on stdin here).
           password="$(openssl rand -hex 16)"
-          printf '%s\n' "$password" | docker compose run --rm --no-deps -T setup --email admin@example.com
-          docker compose run --rm --no-deps -T setup --list | grep -q admin@example.com
+          printf '%s\n' "$password" | docker compose run --rm --no-deps -T burger-setup --email admin@example.com
+          docker compose run --rm --no-deps -T burger-setup --list | grep -q admin@example.com
 
           BASE_URL=http://localhost:8080 .venv/bin/python e2e/test_site.py
           BASE_URL=http://localhost:8080 ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD="$password" \
@@ -272,14 +272,14 @@ jobs:
             .venv/bin/python e2e/test_admin.py
 
           # Neither the API nor the worker ever sees the JWT signing key.
-          for svc in api worker; do
+          for svc in burger-api burger-worker; do
             if docker compose exec -T "$svc" ls /secrets/jwt_secret 2>/dev/null; then
               echo "::error title=Secrets::$svc can read the JWT secret"; false
             fi
           done
           # The worker really has ffmpeg and yt-dlp (the stand-in is only used in CI).
-          docker compose exec -T worker ffmpeg -hide_banner -encoders | grep -q libvpx-vp9
-          docker compose exec -T worker /opt/yt-dlp/bin/yt-dlp --version
+          docker compose exec -T burger-worker ffmpeg -hide_banner -encoders | grep -q libvpx-vp9
+          docker compose exec -T burger-worker /opt/yt-dlp/bin/yt-dlp --version
           docker compose down
 
       - name: Keep screenshots of failed browser tests

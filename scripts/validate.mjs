@@ -149,11 +149,13 @@ function check(name, errors) {
   const compose = await read('docker-compose.yml');
   const service = (name) => compose.match(new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|\\n[a-z]|$)`))?.[1] ?? '';
   const errors = [];
-  const names = ['web', 'api', 'worker', 'auth', 'db', 'init', 'setup', 'mail'];
+  const names = ['web', 'api', 'worker', 'auth', 'db', 'init', 'setup', 'mail'].map((n) => `burger-${n}`);
   for (const name of names) {
     const body = service(name);
+    // The service and its container share one name, so `docker compose logs burger-api`
+    // and `docker logs burger-api` mean the same thing.
     if (!body) errors.push(`no ${name} service`);
-    else if (!new RegExp(`container_name: burger-${name}\\n`).test(body)) errors.push(`${name} should be named burger-${name}`);
+    else if (!new RegExp(`container_name: ${name}\\n`).test(body)) errors.push(`${name} should have container_name: ${name}`);
     // Only image references and data folders: the file must work on its own.
     for (const m of body.matchAll(/^\s+- (\.\/[^:\s]+|\.\.\/[^:\s]+):/gm)) errors.push(`${name} mounts ${m[1]} from the repo`);
     for (const m of body.matchAll(/^\s+- ([^$\s"'][^:\s]*):\/(?!tmp)/gm)) errors.push(`${name} uses a volume (${m[1]}); keep data under \${DATA_DIR}`);
@@ -161,14 +163,14 @@ function check(name, errors) {
     // Ports stay closed until the user opens them.
     if (/^\s+ports:/m.test(body)) errors.push(`${name} publishes ports by default`);
   }
-  for (const name of ['api', 'worker']) {
+  for (const name of ['burger-api', 'burger-worker']) {
     const body = service(name);
     if (/\/secrets:/.test(body) && !/api-secrets:\/secrets:ro/.test(body)) errors.push(`${name} must mount only api-secrets`);
     if (/JWT_SECRET/.test(body)) errors.push(`${name} must not get the JWT secret`);
   }
-  if (!/profiles: \["setup"\]/.test(service('setup'))) errors.push('the setup service must stay behind the "setup" profile');
-  if (!/GOTRUE_DISABLE_SIGNUP: "true"/.test(service('auth'))) errors.push('sign-ups must stay disabled');
-  if (!/user: "0:0"/.test(service('init')) || !/network_mode: none/.test(service('init'))) errors.push('init runs as root with no network');
+  if (!/profiles: \["setup"\]/.test(service('burger-setup'))) errors.push('the setup service must stay behind the "setup" profile');
+  if (!/GOTRUE_DISABLE_SIGNUP: "true"/.test(service('burger-auth'))) errors.push('sign-ups must stay disabled');
+  if (!/user: "0:0"/.test(service('burger-init')) || !/network_mode: none/.test(service('burger-init'))) errors.push('init runs as root with no network');
   check('docker-compose.yml is self-contained, private by default, secrets locked down', errors);
 }
 

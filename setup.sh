@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Optional helper: does steps 1 and 2 from docker-compose.yml's comments for you.
 # Starts the full self-hosted stack and creates (or updates) an admin account.
-# (Without it: `docker compose up -d`, then `docker compose run --rm setup --email …`.)
+# (Without it: `docker compose up -d`, then `docker compose run --rm burger-setup --email …`.)
 #
 #   ./setup.sh                          # asks for an email and password
 #   ./setup.sh --email you@example.com  # asks only for the password
@@ -47,10 +47,10 @@ if [ ! -f docker-compose.override.yml ] && [ -z "${COMPOSE_FILE:-}" ] && [ "$act
         echo '# Written by setup.sh: makes the site reachable on this machine only.'
         echo '# Delete this file (then `docker compose up -d`) to close the ports again.'
         echo 'services:'
-        echo '  web:'
+        echo '  burger-web:'
         echo '    ports:'
         echo '      - "127.0.0.1:${PORT:-8080}:8080"'
-        echo '  mail:'
+        echo '  burger-mail:'
         echo '    ports:'
         echo '      - "127.0.0.1:8025:8025"'
       } > docker-compose.override.yml
@@ -63,7 +63,7 @@ fi
 # Pull the published images; fall back to building them here (e.g. a fork whose
 # images aren't published yet, or no internet access to ghcr.io).
 say "Starting the stack…"
-if [ "${BUILD:-}" = 1 ] || ! compose pull --quiet web api 2>/dev/null; then
+if [ "${BUILD:-}" = 1 ] || ! compose pull --quiet burger-web burger-api 2>/dev/null; then
   [ -f docker-compose.build.yml ] || die "the images couldn't be pulled, and docker-compose.build.yml isn't here to build them"
   echo "Building the images locally (this takes a few minutes the first time)…"
   files=(-f docker-compose.yml -f docker-compose.build.yml)
@@ -76,7 +76,7 @@ compose up -d
 printf 'Waiting for the services to be healthy'
 for _ in $(seq 1 90); do
   unhealthy=0
-  for svc in db auth api web; do
+  for svc in burger-db burger-auth burger-api burger-web; do
     id="$(compose ps -q "$svc")"
     status="$( [ -n "$id" ] && docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo missing)"
     [ "$status" = healthy ] || unhealthy=1
@@ -87,10 +87,10 @@ done
 echo
 if [ "$unhealthy" != 0 ]; then
   compose ps
-  die "the stack didn't become healthy in 3 minutes; see: docker compose logs init db auth api worker"
+  die "the stack didn't become healthy in 3 minutes; see: docker compose logs burger-init burger-db burger-auth burger-api burger-worker"
 fi
 
-run_setup() { compose run --rm --no-deps -T setup "$@"; }
+run_setup() { compose run --rm --no-deps -T burger-setup "$@"; }
 
 case "$action" in
   list) run_setup --list; exit 0 ;;

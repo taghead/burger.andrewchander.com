@@ -66,7 +66,7 @@ const OFFLINE = "Can't reach the server. Check your connection and try again.";
 const FRIENDLY: Record<number, string> = {
   0: OFFLINE,
   401: 'Your session has ended. Please sign in again.',
-  403: 'This account isn\'t an admin. Ask the site owner to run "docker compose run --rm setup --email …" for it.',
+  403: 'This account isn\'t an admin. Ask the site owner to run "docker compose run --rm burger-setup --email …" for it.',
   404: "The admin API isn't running on this server.",
   413: 'That file is too large for this server.',
   415: "That file isn't a video, a ZIP of videos or a sidecar .json.",

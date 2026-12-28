@@ -1,6 +1,6 @@
 """End-to-end tests of the admin area against the full stack (site + API + auth
 server + database + Mailpit), e.g. `docker compose up` plus an admin created
-with docker compose run --rm setup (or setup.sh). Run: python e2e/test_admin.py
+with docker compose run --rm burger-setup (or setup.sh). Run: python e2e/test_admin.py
 
 Env:
   BASE_URL        default http://localhost:8080. Use the same host as SITE_URL

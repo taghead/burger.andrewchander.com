@@ -55,12 +55,13 @@ authored as "Claude". The idea, the look and the original code are human-made.
 **Docker Compose**
 - `docker-compose.yml` works on its own: only images, no files from the repo (the
   database set-up moved into the API image's `init` command).
-- Containers are named `burger-web`, `burger-api`, `burger-worker`, `burger-db`,
-  `burger-auth`, `burger-mail`, `burger-init` (and `burger-setup`).
+- Services and their containers share one name: `burger-web`, `burger-api`, `burger-worker`,
+  `burger-db`, `burger-auth`, `burger-mail`, `burger-init` (and `burger-setup`), so
+  `docker compose logs burger-api` and `docker logs burger-api` mean the same container.
 - All data lives in `./data/burger/<part>` (`DATA_DIR`), root-only.
 - **No ports are published by default**; the file's comments (and the README) say how to
   open them, use a proxy or tunnel, or add HTTPS.
-- Creating the admin is a commented step in the file: `docker compose run --rm setup
+- Creating the admin is a commented step in the file: `docker compose run --rm burger-setup
   --email …` asks for the password. `setup.sh` is optional (it can open the site on
   localhost for you). `docker-compose.build.yml` builds the images from source.
 

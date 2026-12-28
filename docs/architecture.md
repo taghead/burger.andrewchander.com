@@ -57,7 +57,7 @@ Angular 22 with standalone components, signals, zoneless change detection and On
 
 ### Sign-in and admins
 
-- There is no sign-up. `setup.sh` runs the one-off `setup` container (`api/src/setup-admin.mjs`),
+- There is no sign-up. `setup.sh` runs the one-off `burger-setup` container (`api/src/setup-admin.mjs`),
   which creates or updates the user through the auth server's admin API (with a 5-minute
   token signed by the JWT key) and adds the email to the `admins` table.
 - New passwords need at least 10 characters and at most 72 bytes (enforced by the auth

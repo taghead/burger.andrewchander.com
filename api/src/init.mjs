@@ -20,7 +20,7 @@ import { join } from 'node:path';
 
 const APP_UID = 1000; // the API / worker user (node)
 const root = process.env.DATA_DIR || '/data';
-const dbHost = process.env.DB_HOST || 'db';
+const dbHost = process.env.DB_HOST || 'burger-db';
 
 const gen = () => randomBytes(30).toString('base64url').slice(0, 40);
 const exists = async (p) => (await stat(p).catch(() => null))?.size > 0;

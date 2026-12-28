@@ -13,7 +13,7 @@
 name: burger-quickstart
 
 services:
-  web:
+  burger-web:
     container_name: burger-web
     image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
     restart: unless-stopped
