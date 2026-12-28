@@ -1,0 +1,132 @@
+@let m = effects.current();
+@if (m) {
+  @for (moment of [m]; track moment.id) {
+    <div
+      class="layer"
+      [class]="'fx-' + moment.kind"
+      [class.still]="moment.still"
+      aria-hidden="true"
+    >
+      @if (!moment.still) {
+        @switch (moment.kind) {
+          @case ('explode') {
+            <div class="flash"></div>
+            <canvas #canvas></canvas>
+          }
+          @case ('commercial') {
+            <canvas #canvas class="static"></canvas>
+            <div class="bars">
+              @for (
+                c of ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
+                track c
+              ) {
+                <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+                <span [style.background]="c"></span>
+              }
+            </div>
+          }
+          @case ('anime') {
+            <!-- An original chibi girl carrying a burger (not any existing character). -->
+            <svg class="walker" viewBox="0 0 120 180">
+              <g class="bob">
+                <path
+                  d="M30 60 Q20 20 60 14 Q100 20 90 60 L96 120 Q60 112 24 120 Z"
+                  fill="#3d2b5a"
+                />
+                <circle cx="60" cy="58" r="30" fill="#ffe2cc" />
+                <path
+                  d="M30 52 Q36 24 60 24 Q86 24 90 52 Q76 40 60 44 Q44 40 30 52 Z"
+                  fill="#4b3570"
+                />
+                <ellipse cx="49" cy="62" rx="5" ry="7" fill="#2a1d44" />
+                <ellipse cx="71" cy="62" rx="5" ry="7" fill="#2a1d44" />
+                <circle cx="51" cy="59" r="2" fill="#fff" />
+                <circle cx="73" cy="59" r="2" fill="#fff" />
+                <ellipse cx="42" cy="72" rx="5" ry="3" fill="#ffb3b3" opacity="0.7" />
+                <ellipse cx="78" cy="72" rx="5" ry="3" fill="#ffb3b3" opacity="0.7" />
+                <path d="M54 76 Q60 81 66 76" stroke="#7a3b3b" stroke-width="2" fill="none" />
+                <path d="M40 88 L80 88 L88 140 L32 140 Z" fill="#f26d8f" />
+                <path d="M52 88 L60 100 L68 88" fill="#fff" />
+                <g transform="translate(70 104)">
+                  <path d="M0 8 a14 10 0 0 1 28 0 Z" fill="#e8a33d" />
+                  <rect x="-1" y="8" width="30" height="4" fill="#5fbf2a" />
+                  <rect x="0" y="12" width="28" height="5" fill="#6b3a1e" />
+                  <rect x="1" y="17" width="26" height="5" rx="2" fill="#e8a33d" />
+                </g>
+              </g>
+              <g class="legs">
+                <rect class="leg-a" x="44" y="138" width="9" height="30" rx="4" fill="#ffe2cc" />
+                <rect class="leg-b" x="66" y="138" width="9" height="30" rx="4" fill="#ffe2cc" />
+              </g>
+            </svg>
+            <span class="hearts">♥ 🍔 ♥</span>
+          }
+          @case ('dance') {
+            <div class="spot s1"></div>
+            <div class="spot s2"></div>
+            <div class="spot s3"></div>
+            <div class="dancers">
+              @for (i of [0, 1, 2, 3, 4, 5]; track i) {
+                <span class="dancer">🍔</span>
+              }
+            </div>
+          }
+          @case ('tensho') {
+            <svg class="crescent" viewBox="0 0 400 400">
+              <defs>
+                <radialGradient id="fx-glow">
+                  <stop offset="60%" stop-color="#ff2a2a" stop-opacity="0.9" />
+                  <stop offset="100%" stop-color="#ff2a2a" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <path d="M60 340 Q200 -40 340 60 Q200 40 60 340 Z" fill="url(#fx-glow)" />
+              <path d="M80 330 Q200 0 330 70 Q200 60 80 330 Z" fill="#0a0a0a" />
+            </svg>
+            <div class="slash-line"></div>
+          }
+          @case ('magnum') {
+            @for (s of spots(); track $index) {
+              <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+              <svg
+                class="hole"
+                viewBox="0 0 100 100"
+                [style.left.%]="s.x"
+                [style.top.%]="s.y"
+                [style.rotate.deg]="s.r"
+              >
+                <path
+                  d="M50 50 L20 10 M50 50 L90 25 M50 50 L80 90 M50 50 L10 70 M50 50 L55 2"
+                  stroke="rgba(255,255,255,0.7)"
+                  stroke-width="2"
+                />
+                <circle cx="50" cy="50" r="9" fill="#111" stroke="#555" stroke-width="3" />
+              </svg>
+            }
+            <div class="crosshair"></div>
+          }
+          @case ('bride') {
+            <div class="wipe"><span></span></div>
+            <div class="halves">
+              <span class="half left">🍔</span>
+              <span class="half right">🍔</span>
+            </div>
+          }
+          @case ('dragon') {
+            <div class="speed"></div>
+            <span class="kicker">🍔<span class="foot">🦶</span></span>
+            <span class="impact">💥</span>
+          }
+          @case ('chapter') {
+            <div class="letterbox top"></div>
+            <div class="letterbox bottom"></div>
+          }
+          @case ('creep') {
+            <div class="dark"></div>
+            <div class="eyes"><span></span><span></span></div>
+          }
+        }
+      }
+      <p class="caption">{{ moment.caption }}</p>
+    </div>
+  }
+}

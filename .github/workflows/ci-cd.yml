@@ -66,7 +66,7 @@ jobs:
           python3 -m venv /tmp/lint
           /tmp/lint/bin/pip install --quiet -r .github/lint-requirements.txt
           /tmp/lint/bin/hadolint Dockerfile api/Dockerfile
-          shellcheck -s sh docker/entrypoint.sh docker/local-auth/init-secrets.sh docker/local-auth/init-db.sh
+          shellcheck -s sh docker/entrypoint.sh e2e/fake-ytdlp.sh
           shellcheck setup.sh
           /tmp/lint/bin/actionlint
 
@@ -76,6 +76,7 @@ jobs:
           docker compose --profile setup config -q
           docker compose -f docker-compose.quickstart.yml config -q
           DOMAIN=ci.example docker compose -f docker-compose.yml -f examples/docker-compose.https.yml config -q
+          docker compose -f docker-compose.yml -f .github/ci/docker-compose.ci.yml config -q
 
       - name: Audit runtime dependencies
         run: |
@@ -88,10 +89,12 @@ jobs:
       - name: Script tests (Pages build, clip check, validation)
         run: npm run test:scripts
 
-      - name: API tests (unit + integration against PostgreSQL)
+      - name: API tests (unit + integration against PostgreSQL, with ffmpeg)
         env:
           TEST_DATABASE_URL: postgres://postgres:ci-only-not-a-secret@127.0.0.1:5432/postgres
-        run: npm test --prefix api
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          npm test --prefix api
 
       - name: Production build
         run: npm run build
@@ -215,11 +218,14 @@ jobs:
           .venv/bin/python e2e/test_auth.py
           docker rm -f e2e
 
-      - name: Full stack test (docker compose + setup + admin area)
+      - name: Full stack test (docker compose + setup + admin area + worker)
         env:
           BURGER_IMAGE: burger:smoke
           BURGER_API_IMAGE: burger-api:smoke
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          DATA_DIR: ${{ runner.temp }}/burger-data
+          # docker-compose.yml publishes no ports; this adds localhost ports and a stand-in yt-dlp.
+          COMPOSE_FILE: docker-compose.yml:.github/ci/docker-compose.ci.yml
         run: |
           set -eu
           trap 'rc=$?; echo "::error title=Full stack test::exit $rc from: $BASH_COMMAND"
@@ -228,7 +234,7 @@ jobs:
           docker compose up -d --no-build
           for _ in $(seq 1 90); do
             ok=1
-            for svc in db auth api burger; do
+            for svc in db auth api web; do
               state=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")" 2>/dev/null || echo missing)
               [ "$state" = healthy ] || ok=0
             done
@@ -240,21 +246,34 @@ jobs:
             false
           fi
 
-          # Create the admin exactly as setup.sh does (password on stdin).
+          # Every container has its own name, and init set up the data folder.
+          docker ps --format '{{.Names}}' | sort | tr '\n' ' '
+          for name in burger-web burger-api burger-worker burger-auth burger-db burger-mail; do
+            docker ps --format '{{.Names}}' | grep -qx "$name"
+          done
+          sudo test -s "$DATA_DIR/secrets/jwt_secret"
+          test "$(sudo stat -c %a "$DATA_DIR")" = 700
+
+          # Create the admin as the compose file's comments say (password on stdin here).
           password="$(openssl rand -hex 16)"
-          printf '%s\n' "$password" | docker compose --profile setup run --rm --no-deps -T setup --email admin@example.com
-          docker compose --profile setup run --rm --no-deps -T setup --list | grep -q admin@example.com
+          printf '%s\n' "$password" | docker compose run --rm --no-deps -T setup --email admin@example.com
+          docker compose run --rm --no-deps -T setup --list | grep -q admin@example.com
 
           BASE_URL=http://localhost:8080 .venv/bin/python e2e/test_site.py
           BASE_URL=http://localhost:8080 ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD="$password" \
             RESET_PASSWORD="$(openssl rand -hex 16)" MAILPIT_URL=http://localhost:8025 \
             .venv/bin/python e2e/test_admin.py
 
-          # The API container never sees the JWT signing key.
-          if docker compose exec -T api ls /secrets/jwt_secret 2>/dev/null; then
-            echo "the API can read the JWT secret" >&2; false
-          fi
-          docker compose down -v
+          # Neither the API nor the worker ever sees the JWT signing key.
+          for svc in api worker; do
+            if docker compose exec -T "$svc" ls /secrets/jwt_secret 2>/dev/null; then
+              echo "::error title=Secrets::$svc can read the JWT secret"; false
+            fi
+          done
+          # The worker really has ffmpeg and yt-dlp (the stand-in is only used in CI).
+          docker compose exec -T worker ffmpeg -hide_banner -encoders | grep -q libvpx-vp9
+          docker compose exec -T worker /opt/yt-dlp/bin/yt-dlp --version
+          docker compose down
 
       - name: Keep screenshots of failed browser tests
         if: failure()

@@ -5,7 +5,7 @@
   @if (playing[0]; as clip) {
     <!-- Only the player is keyed by clip, so the button below keeps keyboard focus. -->
     @for (c of playing; track c.id) {
-      @if (c.kind === 'youtube') {
+      @if (!c.local) {
         <div class="player">
           <iframe
             [src]="c.embed"
@@ -26,8 +26,8 @@
     </p>
 
     @if (total() > 1) {
-      <button class="consume" mat-fab extended type="button" (click)="consumeAnother()">
-        Consume another <span aria-hidden="true">🍔</span>
+      <button class="consume" type="button" (click)="consumeAnother()">
+        Consume Another <span class="burger" aria-hidden="true">🍔</span>
       </button>
     }
   } @else {

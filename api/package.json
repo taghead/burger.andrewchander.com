@@ -1,11 +1,13 @@
 {
   "name": "burger-api",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Video library API for burger.andrewchander.com: public playlist, admin uploads and YouTube links.",
   "private": true,
   "license": "ISC",
   "type": "module",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "start": "node src/server.mjs",
     "setup-admin": "node src/setup-admin.mjs",
@@ -13,6 +15,10 @@
   },
   "dependencies": {
     "busboy": "^1.6.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "yazl": "^3.3.1"
   }
 }

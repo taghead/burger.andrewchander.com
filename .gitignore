@@ -58,3 +58,6 @@ __pycache__/
 
 # Test coverage reports
 coverage/
+
+# Local port overrides written by setup.sh
+docker-compose.override.yml

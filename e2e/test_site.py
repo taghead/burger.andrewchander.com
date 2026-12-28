@@ -49,21 +49,31 @@ async def main():
         watch_problems(pg, BASE, problems)
         await pg.goto(BASE, wait_until="networkidle")
 
-        frame = pg.locator(".player iframe")
-        src = await frame.get_attribute("src") or ""
-        check("player embeds youtube-nocookie.com", src.startswith("https://www.youtube-nocookie.com/embed/"), src)
-        check("player iframe is sandboxed", "allow-scripts" in (await frame.get_attribute("sandbox") or ""))
-        check("player sends only the origin as referrer",
-              await frame.get_attribute("referrerpolicy") == "strict-origin-when-cross-origin")
-        check("player has a title for screen readers", bool(await frame.get_attribute("title")))
+        # A clip plays from YouTube's embed, or (full stack) from a copy saved on the server.
+        await pg.locator(".player iframe, .retro video").first.wait_for()
+        if await pg.locator(".retro video").count():
+            src = await pg.locator(".retro video").get_attribute("src") or ""
+            check("local copy plays from /uploads/", re.fullmatch(r"uploads/[0-9a-f-]{36}\.webm", src), src)
+            check("retro player has a label for screen readers", bool(await pg.locator(".retro").get_attribute("aria-label")))
+        else:
+            frame = pg.locator(".player iframe")
+            src = await frame.get_attribute("src") or ""
+            check("player embeds youtube-nocookie.com", src.startswith("https://www.youtube-nocookie.com/embed/"), src)
+            check("player iframe is sandboxed", "allow-scripts" in (await frame.get_attribute("sandbox") or ""))
+            check("player sends only the origin as referrer",
+                  await frame.get_attribute("referrerpolicy") == "strict-origin-when-cross-origin")
+            check("player has a title for screen readers", bool(await frame.get_attribute("title")))
 
         now = pg.locator(".now-playing")
         m = re.search(r"burger (\d+) out of (\d+)", await now.inner_text())
         check("now-playing counter is in range", m and 1 <= int(m.group(1)) <= int(m.group(2)))
 
+        total = int(m.group(2)) if m else 1
         h0 = await pg.evaluate("history.length")
         prev, repeats, seen = await now.inner_text(), 0, set()
-        for _ in range(30):
+        # The page load plays the first clip of a round, so it counts too.
+        order = [re.sub(r"burger \d+ out of", "", prev)]
+        for _ in range(max(30, total * 3) - 1):
             await pg.locator("button.consume").click()
             try:
                 await expect(now).not_to_have_text(prev, timeout=5000)
@@ -71,10 +81,14 @@ async def main():
                 repeats += 1
             prev = await now.inner_text()
             seen.add(prev)
+            order.append(re.sub(r"burger \d+ out of", "", prev))
         check("'Consume another' never repeats the same clip twice in a row", repeats == 0)
-        check("clips are shuffled across the list", len(seen) >= 8, len(seen))
+        check("every clip comes up", len({o for o in order}) == total, f"{len(set(order))} of {total}")
+        # Karmatic shuffle: within any run of `total` presses after the first round, no clip repeats.
+        rounds_ok = all(len(set(order[i:i + total])) == total for i in range(0, len(order) - total + 1, total))
+        check("each clip plays once before any repeats (karmatic shuffle)", rounds_ok)
         check("changing clips does not grow Back history", await pg.evaluate("history.length") == h0)
-        check("exactly one player iframe in the page", await pg.locator("iframe").count() == 1)
+        check("exactly one player in the page", await pg.locator(".player iframe, .retro video").count() == 1)
 
         # Keyboard: the main button works with Enter
         before = await now.inner_text()
@@ -90,7 +104,7 @@ async def main():
         # Side menu
         await pg.locator("button[aria-label='Open menu']").click()
         await pg.locator("mat-drawer nav").wait_for(state="visible")
-        check("menu opens", await pg.locator("mat-drawer nav h2").inner_text() == "Secret Menu")
+        check("menu opens", (await pg.locator("mat-drawer nav h2").inner_text()).strip().lower() == "secret menu")
         try:  # focus moves in once the opening animation finishes
             await expect(pg.locator("mat-drawer nav button").first).to_be_focused(timeout=5000)
             focused = True

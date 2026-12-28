@@ -1,15 +1,15 @@
 @let c = clip();
 @let src = source();
-@if (youtubeStyle()) {
-  <div
-    #frame
-    class="ytp"
-    [class.paused]="!playing()"
-    tabindex="0"
-    role="region"
-    [attr.aria-label]="'Video player: ' + c.title"
-    (keydown)="onKey($event)"
-  >
+<div
+  #frame
+  class="retro"
+  [class.paused]="!playing()"
+  tabindex="0"
+  role="region"
+  [attr.aria-label]="'Video player: ' + c.title"
+  (keydown)="onKey($event)"
+>
+  <div class="screen">
     <video
       #video
       [src]="c.src"
@@ -17,105 +17,97 @@
       preload="metadata"
       (loadedmetadata)="onMeta()"
       (timeupdate)="sync()"
-      (play)="sync()"
+      (progress)="sync()"
+      (play)="onPlay()"
       (pause)="sync()"
       (ended)="sync()"
       (volumechange)="sync()"
       (click)="toggle()"
     ></video>
 
-    <div class="ytp-top">
-      <span class="ytp-avatar" aria-hidden="true">{{ channelInitial() }}</span>
-      <div class="ytp-heading">
-        <div class="ytp-title">{{ src?.title || c.title }}</div>
-        @if (src?.channel) {
-          <div class="ytp-channel">{{ src?.channel }}</div>
-        }
-      </div>
+    <div class="title-strip">
+      <span class="title">{{ src?.title || c.title }}</span>
+      @if (src?.channel) {
+        <span class="channel">from {{ src?.channel }}</span>
+      }
     </div>
 
     @if (!playing()) {
-      <button class="ytp-big-play" type="button" aria-label="Play" (click)="toggle()">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <circle class="ytp-big-play-bg" cx="32" cy="32" r="31" />
-          <path d="M26 20v24l19-12z" fill="#fff" />
-        </svg>
+      <button class="big-play" type="button" aria-label="Play" (click)="toggle()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
       </button>
     }
+  </div>
 
-    <div class="ytp-bottom">
-      <!-- A bound style property is set through the CSSOM, which the strict CSP allows (no style attribute). -->
+  <div class="bar">
+    <button
+      class="btn play"
+      type="button"
+      (click)="toggle()"
+      [attr.aria-label]="playing() ? 'Pause (k)' : 'Play (k)'"
+    >
+      @if (playing()) {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z" />
+        </svg>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+      }
+    </button>
+
+    <div class="track">
+      <!-- Bound style properties are set through the CSSOM, which the strict CSP allows. -->
       <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+      <div class="track-loaded" [style.width.%]="loaded()"></div>
+      <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+      <div class="track-played" [style.width.%]="progress()"></div>
       <input
-        class="ytp-progress"
+        class="scrub"
         type="range"
         min="0"
         [max]="duration() || 0"
         step="0.1"
         [value]="time()"
-        [style.--progress.%]="progress()"
         aria-label="Seek"
         [attr.aria-valuetext]="timeLabel()"
         (input)="seekTo($event)"
       />
-      <div class="ytp-controls">
-        <button
-          type="button"
-          (click)="toggle()"
-          [attr.aria-label]="playing() ? 'Pause (k)' : 'Play (k)'"
-        >
-          @if (playing()) {
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
-          } @else {
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-          }
-        </button>
-        <button
-          type="button"
-          (click)="toggleMute()"
-          [attr.aria-label]="muted() ? 'Unmute (m)' : 'Mute (m)'"
-        >
-          @if (muted()) {
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7 2.7-1.4 1.4-2.7-2.7-2.7 2.7-1.4-1.4 2.7-2.7-2.7-2.7 1.4-1.4 2.7 2.7 2.7-2.7 1.4 1.4z"
-              />
-            </svg>
-          } @else {
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"
-              />
-            </svg>
-          }
-        </button>
-        <span class="ytp-time">{{ timeLabel() }}</span>
-        <span class="ytp-spacer"></span>
-        <span class="ytp-archived">Archived copy</span>
-        <button type="button" (click)="toggleFullscreen()" aria-label="Full screen (f)">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"
-            />
-          </svg>
-        </button>
-      </div>
     </div>
+
+    <span class="time">{{ timeLabel() }}</span>
+
+    <button
+      class="btn"
+      type="button"
+      (click)="toggleMute()"
+      [attr.aria-label]="muted() ? 'Unmute (m)' : 'Mute (m)'"
+    >
+      @if (muted()) {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7 2.7-1.4 1.4-2.7-2.7-2.7 2.7-1.4-1.4 2.7-2.7-2.7-2.7 1.4-1.4 2.7 2.7 2.7-2.7 1.4 1.4z"
+          />
+        </svg>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"
+          />
+        </svg>
+      }
+    </button>
+    <button class="btn" type="button" (click)="toggleFullscreen()" aria-label="Full screen (f)">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z" />
+      </svg>
+    </button>
   </div>
-} @else {
-  <div class="plain">
-    <video
-      [src]="c.src"
-      controls
-      playsinline
-      preload="metadata"
-      [attr.aria-label]="c.title"
-    ></video>
-  </div>
-}
+</div>
 
 <p class="archive-note">
-  @if (platformLabel()) {
+  @if (savedCopy()) {
+    Playing a copy saved on this server
+  } @else if (platformLabel()) {
     Archived copy, originally on {{ platformLabel() }}
   } @else {
     Archived copy
@@ -126,8 +118,11 @@
   @if (src?.published) {
     <span> ({{ src?.published }})</span>
   }
-  @if (src?.url) {
-    · <a [href]="src?.url" target="_blank" rel="noopener noreferrer">original link</a>
+  @if (originalUrl(); as url) {
+    ·
+    <a [href]="url" target="_blank" rel="noopener noreferrer">{{
+      savedCopy() ? 'watch on YouTube' : 'original link'
+    }}</a>
   }
   @if (src?.notes) {
     <span class="notes">{{ src?.notes }}</span>

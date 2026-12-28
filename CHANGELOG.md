@@ -3,13 +3,72 @@
 ## Where this came from
 
 burger.andrewchander.com started on **28 February 2021** as a hand-written Angular learning
-project by Andrew ([taghead](https://github.com/taghead)), first hosted as taghead.xyz and
-later burger.devourer.xyz. All of v0.1 to v0.16 and the 2023 updates were written by hand:
-about 140 commits.
+project by [taghead](https://github.com/taghead), first hosted as taghead.xyz and
+later burger.devourer.xyz. All of v0.1 to v0.16 and the 2023 updates were written by hand.
 
 From **December 2026**, the site was modernised with an AI assistant (Claude, by
-Anthropic), working from the original code and Andrew's direction. Those commits are
+Anthropic), working from the original code and taghead's direction. Those commits are
 authored as "Claude". The idea, the look and the original code are human-made.
+
+## 2.5.0 — 2026-12-28 (AI-assisted)
+
+**The look is back (with extras)**
+- The 2021 look returns: the dark fast-food doodle wallpaper (redrawn for this site), the
+  see-through header and panels, blue-grey with a peach serif "Burger Time?", and the round
+  *Consume Another 🍔* button.
+- Behind it, a Winamp/Xbox-style visualiser: glowing waves and drifting burgers that pulse
+  to the sound of clips played from your server.
+- An Xbox-style start-up the first time per session: green ribbons swirl into a burger and
+  the page assembles itself. Any key or click skips it.
+- A mid-2000s-style video player for local clips: glossy silver bar, red progress, big grey
+  play button (no YouTube branding).
+- Xbox 360-style blades for the admin dashboard and the side menu: rounded glossy blades,
+  opened by a 3-second hover (with a filling glow) or a click; arrow keys too.
+- **Burger moments:** about every other *Consume Another* sets off a short scene: exploding
+  burgers, a chibi anime girl walking past, dancing burgers, a crescent slash, a horror-game
+  magnum, a Kill Bill-style wipe, *Enter the Burger*, a Tarantino chapter card, something
+  creepy, or a commercial break. Picked to fit the clip's title and source when they can.
+  Preview with `/?moment=…`. Reduced motion gets a still caption.
+- Sounds, all synthesised in the browser: a very quiet ambient murmur with the odd "alien
+  voice", and a sound for each moment. On after the first click; off from the side menu.
+- "Karmatic" shuffle: every clip plays once before any repeats, a new round never starts
+  with the clip that just played, and the order is remembered per browser.
+- The credit now reads "Hand-made by taghead back in 2021 · updated with AI assistance in
+  2026"; commit and test counts are gone from the docs.
+
+**Clips**
+- The 7 dead clips of the original playlist are removed instead of replaced, and the 13
+  replacements from 2.0.0 are gone (also from existing libraries, if the seed added them).
+  The built-in list is the 5 originals still online. Dead links: docs/dead-links.md.
+
+**Media pipeline (new `worker` container)**
+- Uploads accept any common video format and are converted to WebM (VP9 + Opus, up to
+  1080p) by ffmpeg; WebM-ready files are copied as they are. They appear once ready.
+- **ZIP imports with sidecars:** a `sidecars.json` (or `clip.json` next to `clip.mp4`) fills in
+  titles and source details; a sidecar on its own adds YouTube links in bulk. The upload
+  form can be pre-filled from a sidecar too. The import report lists anything skipped.
+- **YouTube clips are downloaded** (new ones and those already in the library) with yt-dlp
+  and served locally; the embed stays as the fallback. `YOUTUBE_DOWNLOAD=false` turns it off.
+- The library shows each clip's state (waiting, converting, downloading, failed + why) with
+  *Retry*, and refreshes itself while the worker is busy.
+
+**Docker Compose**
+- `docker-compose.yml` works on its own: only images, no files from the repo (the
+  database set-up moved into the API image's `init` command).
+- Containers are named `burger-web`, `burger-api`, `burger-worker`, `burger-db`,
+  `burger-auth`, `burger-mail`, `burger-init` (and `burger-setup`).
+- All data lives in `./data/burger/<part>` (`DATA_DIR`), root-only.
+- **No ports are published by default**; the file's comments (and the README) say how to
+  open them, use a proxy or tunnel, or add HTTPS.
+- Creating the admin is a commented step in the file: `docker compose run --rm setup
+  --email …` asks for the password. `setup.sh` is optional (it can open the site on
+  localhost for you). `docker-compose.build.yml` builds the images from source.
+
+**Fixed**
+- The site container wouldn't start with Supabase settings: Alpine's BusyBox `grep` rejects
+  the `{20,2048}` repeat in the key check (fixed by taghead; validation now flags any repeat
+  over 255).
+- A YouTube title typed while the automatic title lookup was running got overwritten.
 
 ## 2.4.2 — 2026-12-27 (AI-assisted)
 
@@ -166,7 +225,7 @@ Third review pass: robustness, deployment and test depth.
 - The top bar is now a proper `<header>` landmark for screen readers.
 
 **Tested**
-- 42 unit tests (about 91% of lines).
+- Unit tests for the components, services and helpers.
 - 27 site checks, including reduced motion, the no-JS placeholder, the config preload
   and axe-core accessibility audits of the page, menu and sign-in dialog (all zero
   violations), plus 23 account checks.
@@ -202,7 +261,7 @@ Second review pass: bug fixes, tests and speed.
 - Lighthouse (mobile): 96 performance, 100 accessibility, 100 best practices, 100 SEO.
 
 **Tested**
-- 26 unit tests.
+- Unit tests for the player, header and sign-in.
 - 21 browser checks of the site and 23 of every sign-in path, run in CI against the real
   container with a fake Supabase.
 - ESLint (with accessibility rules), Hadolint, ShellCheck and actionlint on every push.

@@ -25,8 +25,48 @@ function serviceToken(secret) {
   return `${unsigned}.${createHmac('sha256', secret).update(unsigned).digest('base64url')}`;
 }
 
+/** Asks for a line on the terminal without echoing it. */
+function askHidden(question) {
+  return new Promise((resolve, reject) => {
+    const input = process.stdin;
+    process.stdout.write(question);
+    input.setRawMode(true);
+    input.resume();
+    input.setEncoding('utf8');
+    let value = '';
+    const done = (fn) => {
+      input.setRawMode(false);
+      input.pause();
+      input.off('data', onData);
+      process.stdout.write('\n');
+      fn();
+    };
+    const onData = (chars) => {
+      for (const ch of chars) {
+        if (ch === '\r' || ch === '\n') return done(() => resolve(value));
+        if (ch === '\u0003') return done(() => reject(new Error('cancelled')));
+        if (ch === '\u007f' || ch === '\b') value = value.slice(0, -1);
+        else if (ch >= ' ') value += ch;
+      }
+    };
+    input.on('data', onData);
+  });
+}
+
 async function readStdin() {
-  if (process.stdin.isTTY) return '';
+  if (process.stdin.isTTY) {
+    // Interactive (docker compose run --rm setup --email …): ask twice, hidden.
+    for (;;) {
+      const first = await askHidden(`Password (at least ${MIN_PASSWORD} characters): `);
+      if (first.length < MIN_PASSWORD) {
+        console.log('Too short, try again.');
+        continue;
+      }
+      const again = await askHidden('Same password again: ');
+      if (first === again) return first;
+      console.log("Those didn't match, try again.");
+    }
+  }
   const chunks = [];
   for await (const c of process.stdin) chunks.push(c);
   return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');

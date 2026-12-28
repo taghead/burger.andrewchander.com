@@ -1,5 +1,10 @@
-import { Component, ElementRef, computed, input, signal, viewChild } from '@angular/core';
-import { PLATFORM_LABELS, UploadClip } from '../clips';
+import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { PLATFORM_LABELS, UploadClip, YouTubeClip } from '../clips';
+import { Sound } from '../effects/sound.service';
+import { Visualizer } from '../visualizer/visualizer.service';
+
+/** Any clip that plays from this server: an upload, or a downloaded YouTube clip. */
+export type LocalClip = UploadClip | (YouTubeClip & { src: string; mime: string });
 
 function clock(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -12,10 +17,11 @@ function clock(seconds: number): string {
 }
 
 /**
- * Plays an uploaded (archived) clip. When the clip originally came from YouTube
- * it is shown in a YouTube-style player (layout and controls only, no YouTube
- * branding) with a clear "archived copy" note; other sources use the browser's
- * own controls. Keyboard: Space/K play-pause, F fullscreen, M mute, ←/→ seek 5 s.
+ * Plays a clip from this server in a player styled after the mid-2000s YouTube
+ * embed (layout only: no YouTube branding): black picture, glossy silver control
+ * bar, red progress bar, big grey play button. Keyboard: Space/K play-pause,
+ * F fullscreen, M mute, arrows seek 5 s. Its sound also drives the background
+ * visualiser.
  */
 @Component({
   selector: 'app-archived-player',
@@ -23,28 +29,38 @@ function clock(seconds: number): string {
   styleUrl: './archived-player.sass',
 })
 export class ArchivedPlayer {
-  readonly clip = input.required<UploadClip>();
+  readonly clip = input.required<LocalClip>();
 
+  private readonly visualizer = inject(Visualizer);
+  private readonly sound = inject(Sound);
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly frame = viewChild<ElementRef<HTMLElement>>('frame');
 
   protected readonly playing = signal(false);
-  protected readonly started = signal(false);
   protected readonly muted = signal(false);
   protected readonly time = signal(0);
   protected readonly duration = signal(0);
+  protected readonly buffered = signal(0);
 
-  protected readonly youtubeStyle = computed(() => this.clip().source?.platform === 'youtube');
   protected readonly source = computed(() => this.clip().source);
+  /** A YouTube clip saved here, as opposed to an archived upload. */
+  protected readonly savedCopy = computed(() => this.clip().kind === 'youtube');
+  protected readonly originalUrl = computed(() => {
+    const c = this.clip();
+    return (
+      this.source()?.url ??
+      (c.kind === 'youtube' ? `https://www.youtube.com/watch?v=${c.youtubeId}` : null)
+    );
+  });
   protected readonly platformLabel = computed(() => {
-    const p = this.source()?.platform;
+    const p = this.savedCopy() ? 'youtube' : this.source()?.platform;
     return p ? (PLATFORM_LABELS[p] ?? 'another site') : null;
   });
-  protected readonly channelInitial = computed(
-    () => (this.source()?.channel ?? this.clip().title).trim().charAt(0).toUpperCase() || '?',
-  );
   protected readonly progress = computed(() =>
     this.duration() ? (this.time() / this.duration()) * 100 : 0,
+  );
+  protected readonly loaded = computed(() =>
+    this.duration() ? (this.buffered() / this.duration()) * 100 : 0,
   );
   protected readonly timeLabel = computed(
     () => `${clock(this.time())} / ${clock(this.duration())}`,
@@ -65,10 +81,18 @@ export class ArchivedPlayer {
   protected sync(): void {
     const v = this.el();
     if (!v) return;
-    this.playing.set(!v.paused && !v.ended);
-    if (!v.paused) this.started.set(true);
+    const playing = !v.paused && !v.ended;
+    if (playing !== this.playing()) this.sound.duck(playing && !v.muted);
+    this.playing.set(playing);
     this.time.set(v.currentTime);
     this.muted.set(v.muted || v.volume === 0);
+    if (v.buffered.length) this.buffered.set(v.buffered.end(v.buffered.length - 1));
+  }
+
+  protected onPlay(): void {
+    this.sync();
+    const v = this.el();
+    if (v) this.visualizer.listenTo(v);
   }
 
   protected toggle(): void {
@@ -102,7 +126,8 @@ export class ArchivedPlayer {
   }
 
   protected onKey(event: KeyboardEvent): void {
-    if ((event.target as HTMLElement).tagName === 'INPUT' && event.key.startsWith('Arrow')) return;
+    const target = event.target as HTMLElement;
+    if (target.tagName === 'INPUT' && event.key.startsWith('Arrow')) return;
     const actions: Record<string, () => void> = {
       ' ': () => this.toggle(),
       k: () => this.toggle(),
@@ -112,7 +137,7 @@ export class ArchivedPlayer {
       ArrowRight: () => this.skip(5),
     };
     const action = actions[event.key];
-    if (action && !(event.target as HTMLElement).closest('button, a')) {
+    if (action && !target.closest('button, a')) {
       event.preventDefault();
       action();
     }

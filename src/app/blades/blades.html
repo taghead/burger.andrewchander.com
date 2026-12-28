@@ -1,0 +1,70 @@
+@let list = blades();
+@let open = active();
+<!-- The tab list owns the tabs through aria-owns: the open blade's own tab sits in its
+     panel for the look, and a panel may not be inside a tab list. -->
+<div
+  class="tablist"
+  role="tablist"
+  [attr.aria-label]="label()"
+  aria-orientation="horizontal"
+  [attr.aria-owns]="tabIds()"
+></div>
+<div class="blades">
+  @for (b of list; track b; let i = $index) {
+    @if (i === open) {
+      <!-- Blade colour is a CSS variable set through the CSSOM (CSP-safe). -->
+      <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+      <section
+        class="panel"
+        [class.from-left]="direction() === 'left'"
+        [style.--blade]="b.color()"
+        role="tabpanel"
+        [id]="id + '-panel'"
+        [attr.aria-labelledby]="id + '-tab-' + i"
+        tabindex="-1"
+      >
+        <button
+          #tab
+          class="gutter"
+          role="tab"
+          type="button"
+          [id]="id + '-tab-' + i"
+          [attr.aria-selected]="true"
+          [attr.aria-controls]="id + '-panel'"
+          tabindex="0"
+          (keydown)="onKey($event, i)"
+        >
+          <span class="vertical">{{ b.label() }}</span>
+        </button>
+        <div class="panel-main">
+          <h2 class="panel-title">{{ b.caption() || b.label() }}</h2>
+          <div class="screen blade-light">
+            <ng-container [ngTemplateOutlet]="b.body()" />
+          </div>
+        </div>
+      </section>
+    } @else {
+      <!-- Nearer blades sit on top so every label shows (z-index via the CSSOM). -->
+      <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+      <button
+        #tab
+        class="edge"
+        [class.before]="i < open"
+        [class.arming]="arming() === i"
+        [style.z-index]="i < open ? i + 1 : list.length - i"
+        role="tab"
+        type="button"
+        [id]="id + '-tab-' + i"
+        [attr.aria-selected]="false"
+        tabindex="-1"
+        (click)="select(i)"
+        (mouseenter)="hover(i)"
+        (mouseleave)="unhover()"
+        (keydown)="onKey($event, i)"
+      >
+        <span class="vertical">{{ b.label() }}</span>
+        <span class="fill" aria-hidden="true"></span>
+      </button>
+    }
+  }
+</div>

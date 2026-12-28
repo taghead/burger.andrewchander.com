@@ -43,7 +43,7 @@ describe('AdminApi', () => {
     const api = setup();
     const cases: [Response | Error, number, RegExp][] = [
       [json(401, { error: 'x' }), 401, /sign in again/],
-      [json(403, { error: 'x' }), 403, /setup\.sh/],
+      [json(403, { error: 'x' }), 403, /compose run --rm setup/],
       [json(500, { error: 'boom' }), 500, /Something went wrong/],
       [new TypeError('offline'), 0, /Can't reach/],
     ];

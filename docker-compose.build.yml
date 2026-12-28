@@ -1,0 +1,14 @@
+# Build the images from this repo instead of pulling them (forks, local changes):
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# setup.sh uses it automatically when the published images can't be pulled.
+services:
+  web:
+    build: .
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+  worker:
+    build: { context: ., dockerfile: api/Dockerfile }
+  init:
+    build: { context: ., dockerfile: api/Dockerfile }
+  setup:
+    build: { context: ., dockerfile: api/Dockerfile }

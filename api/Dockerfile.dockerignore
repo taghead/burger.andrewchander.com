@@ -5,3 +5,4 @@
 !api/src/**
 !api/migrations/**
 !src/app/videos.json
+!api/requirements-ytdlp.txt

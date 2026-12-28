@@ -20,6 +20,12 @@ updates:
     schedule:
       interval: weekly
 
+  # yt-dlp (api/requirements-ytdlp.txt): YouTube changes often, so keep it current.
+  - package-ecosystem: pip
+    directory: /api
+    schedule:
+      interval: weekly
+
   - package-ecosystem: docker
     directories: ['/', '/api']
     schedule:

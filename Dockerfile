@@ -31,7 +31,7 @@ FROM nginxinc/nginx-unprivileged:${NGINX_VERSION}-alpine AS runtime
 
 LABEL org.opencontainers.image.title="burger" \
       org.opencontainers.image.description="Consume the borgor: random burger clips. Hand-made in 2021, modernised with AI assistance in 2026." \
-      org.opencontainers.image.authors="Andrew (taghead)" \
+      org.opencontainers.image.authors="taghead" \
       org.opencontainers.image.source="https://github.com/taghead/burger.andrewchander.com" \
       org.opencontainers.image.licenses="ISC"
 

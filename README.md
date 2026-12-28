@@ -6,137 +6,220 @@ Press the button, consume a random burger clip. That's it. That's the site.
 
 ## About this project: hand-made, then AI-updated
 
-This site was **originally made by hand** by Andrew ([taghead](https://github.com/taghead)),
+This site was **originally made by hand** by [taghead](https://github.com/taghead),
 starting in February 2021 as an Angular learning project (first taghead.xyz, then
-burger.devourer.xyz). Everything up to 2023, about 140 commits, was written manually.
+burger.devourer.xyz). Everything up to 2023 was written manually.
 
 In **December 2026** it was brought up to date **with the help of an AI assistant**
 (Claude, by Anthropic). That meant upgrading Angular 11 to 22, hardening security,
-containerising it, refreshing the clips, fixing bugs, adding tests and an admin area for uploads. The idea, design and
+containerising it, fixing bugs, adding tests, an admin area with uploads and imports, and bringing back the original look with some extra fun. The idea, design and
 original code are human-made; the AI work is in commits authored as "Claude". See
 [CHANGELOG.md](CHANGELOG.md) for exactly what changed. The 2021 docs in [docs/](docs/) are
 kept as historical records.
 
-**Stack:** Angular 22 (standalone, zoneless, signals) · Angular Material · hardened nginx in a non-root container · optional self-hosted admin area: Node API, PostgreSQL and Supabase's open-source auth server (or a hosted [Supabase](https://supabase.com) project).
+**Stack:** Angular 22 (standalone, zoneless, signals) · Angular Material · hardened nginx in a non-root container · optional self-hosted admin area: Node API, media worker (ffmpeg, yt-dlp), PostgreSQL and Supabase's open-source auth server (or a hosted [Supabase](https://supabase.com) project).
+
+## What's in it
+
+- **The site:** press the round button, consume a random burger clip. Dark fast-food doodle
+  wallpaper with a Winamp/Xbox-style visualiser behind it (it pulses to clips played from
+  your server), an Xbox-style start-up the first time per session, and a mid-2000s-style
+  video player. The shuffle is "karmatic": every clip plays once before any repeats.
+- **Burger moments:** about every other press of *Consume Another* sets something off:
+  exploding burgers, a chibi anime girl walking past with a burger, dancing burgers, a
+  crescent "Getsuga… Bunsho!" slash, a horror-game magnum, a Kill Bill-style wipe, *Enter the
+  Burger*, a Tarantino chapter card, something creepy under the bun, or a commercial break.
+  They're picked to fit the clip's title and source details when they can. Preview one with
+  `/?moment=bride` (explode, anime, dance, tensho, magnum, bride, dragon, chapter, creep,
+  commercial). With "reduce motion" on, you get a still caption instead.
+- **Sounds:** a very quiet ambient murmur with the odd "alien voice", and a sound for each
+  moment, all synthesised in the browser. They start after your first click; switch them off
+  in the side menu.
+- **Admin area at `/login`** (full stack): Xbox 360-style blades for the library, adding
+  YouTube videos, uploads and bulk imports. Hover a blade for 3 seconds, or click it.
 
 ## Quick start: just the site
 
-One container, nothing to set up. It plays the built-in playlist.
+One container, nothing else. It plays the built-in playlist.
 
 ```bash
 curl -O https://raw.githubusercontent.com/taghead/burger.andrewchander.com/main/docker-compose.quickstart.yml
 docker compose -f docker-compose.quickstart.yml up -d
-# → http://localhost:8080
 ```
 
-Or without Compose:
+No port is published by default: uncomment the `ports:` lines in the file (or point your
+reverse proxy at `http://burger-web:8080`), then visit http://localhost:8080.
 
-```bash
-docker run -d --name burger -p 127.0.0.1:8080:8080 \
-  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-  --cap-drop ALL --security-opt no-new-privileges:true \
-  ghcr.io/taghead/burger.andrewchander.com:latest
-```
+## Full stack: admin area, uploads, local copies, your own database
 
-## Full stack: admin area, uploads and your own database
+[`docker-compose.yml`](docker-compose.yml) is all you need; it pulls everything from GitHub's
+container registry and needs no other files from this repo.
 
-[`docker-compose.yml`](docker-compose.yml) runs everything on your machine, no accounts
-anywhere else needed:
-
-| Service | What it is |
+| Container | What it is |
 |---|---|
-| `burger` | the site (nginx), the only thing with a port: `127.0.0.1:8080` |
-| `api` | the video library: public playlist at `/api/videos`, admin API at `/login/api/` |
-| `db` | PostgreSQL, holding the clip list and admin list |
-| `auth` | the sign-in server ([Supabase Auth / GoTrue](https://github.com/supabase/auth), open source), at `/login/auth/v1/` |
-| `mailpit` | catches password-reset emails, web UI on `127.0.0.1:8025` |
-| `secrets`, `setup` | one-off helpers: generate random passwords on first start; create admins |
+| `burger-web` | the site (nginx) |
+| `burger-api` | the video library: playlist at `/api/videos`, admin API at `/login/api/` |
+| `burger-worker` | converts uploads to WebM (ffmpeg) and downloads YouTube clips (yt-dlp) |
+| `burger-db` | PostgreSQL |
+| `burger-auth` | the sign-in server ([Supabase Auth / GoTrue](https://github.com/supabase/auth), open source), at `/login/auth/v1/` |
+| `burger-mail` | Mailpit: catches password-reset emails |
+| `burger-init`, `burger-setup` | one-off helpers: folders and random secrets on start; creating admins |
 
 ```bash
-git clone https://github.com/taghead/burger.andrewchander.com && cd burger.andrewchander.com
-./setup.sh
+mkdir burger && cd burger
+curl -O https://raw.githubusercontent.com/taghead/burger.andrewchander.com/main/docker-compose.yml
+docker compose up -d
 ```
 
-`setup.sh` starts the stack, waits until it's healthy, then asks for an email and password
-for your **admin account** (hidden input, at least 10 characters). Then:
+**1. Open it.** No ports are published until you choose:
 
-- **Site:** http://localhost:8080
-- **Admin:** http://localhost:8080/login
-- **Emails:** http://localhost:8025 (where password-reset emails land, unless you set `SMTP_*`)
+- *On this machine:* uncomment the `ports:` lines under `web` (and `mail` for the email
+  viewer) in `docker-compose.yml`, or create a `docker-compose.override.yml`:
+  ```yaml
+  services:
+    web:
+      ports: ["127.0.0.1:8080:8080"]
+    mail:
+      ports: ["127.0.0.1:8025:8025"]
+  ```
+  then `docker compose up -d` again. Site: http://localhost:8080, emails: http://localhost:8025.
+- *Behind a reverse proxy or Cloudflare Tunnel:* run it on the stack's network and point it at
+  `http://burger-web:8080`; set `TRUSTED_PROXIES` to its address.
+- *Public HTTPS:* [`examples/docker-compose.https.yml`](examples/docker-compose.https.yml) (Caddy).
 
-Run `./setup.sh` again any time to add another admin or reset a password; `./setup.sh --list`
-and `./setup.sh --remove you@example.com` manage the list. There is **no sign-up** and no
-sign-in button on the public site: admins are created only with `setup.sh`.
+Set `SITE_URL` in `.env` to the address people use: links in reset emails point there.
+
+**2. Create your admin:**
+
+```bash
+docker compose run --rm setup --email you@example.com
+```
+
+It asks for a password (hidden, at least 10 characters). Run it again to reset a password;
+`--list` shows admins and `--remove you@example.com` removes one. Then sign in at `/login`.
+There's no sign-up and no sign-in button on the public site.
+
+**Or let `setup.sh` do both** (from a clone of the repo): it offers to open the site on
+localhost, starts the stack (building the images if they can't be pulled), and creates the admin.
+
+### Your data
+
+Everything lives in **`./data/burger/`** (change it with `DATA_DIR`):
+
+| Folder | What |
+|---|---|
+| `db/` | PostgreSQL |
+| `media/` | the converted videos (`incoming/` holds uploads waiting for the worker) |
+| `secrets/` | generated database passwords and the sign-in signing key |
+| `api-secrets/` | only the API's own database password (and `youtube-cookies.txt` if you add one) |
+| `mail/` | Mailpit's mailbox |
+
+The folder is readable by root only, because it holds the secrets; use `sudo` to look
+inside, and back it up as a whole.
 
 ### The admin area (`/login`)
 
-- **Add a YouTube video** by pasting any link (watch, youtu.be, Shorts, embed); the title
-  fills itself in.
-- **Upload a video** (MP4, WebM, MOV or Ogg, up to `MAX_UPLOAD_MB`) for clips that are no
-  longer online, with optional **source details**: where it was posted, the original link,
-  title, channel, date and notes. Files are checked by their contents, not their name, and
-  stored under random names.
-- A clip whose source was **YouTube** plays in a **YouTube-style player** (title bar, channel,
-  red progress bar, `k`/`f`/`m`/arrow-key shortcuts) marked **"Archived copy, originally on
-  YouTube"** with a link to the original. Clips from elsewhere use a plain player with the
-  same note. It isn't YouTube's real player, and it doesn't use YouTube's logo.
-- **Hide/show, edit or delete** any clip. The public site uses this list once the API is
-  running; without it (quick start, GitHub Pages) it falls back to the built-in playlist.
+Four blades. Hover one for 3 seconds or click it; arrow keys work too.
+
+- **library:** every clip with its state (waiting, converting, downloading, failed with the
+  reason and a *Retry* button), *Shown/Hidden*, *Edit* and *Delete*.
+- **add youtube:** paste any link (watch, youtu.be, Shorts, embed); the title fills itself in
+  unless you type one.
+- **upload:** any common video (MP4, MOV, MKV, AVI, WebM, MPEG, WMV, FLV, 3GP…), with optional
+  source details: where it was posted, original link, title, channel, date, notes. *Fill in
+  the details from a sidecar .json* pre-fills the form.
+- **bulk import:** a **ZIP** of videos, or a sidecar `.json` on its own.
+
+Everything is converted to **WebM** (VP9 + Opus, up to 1080p) by the worker; files that are
+already WebM-ready are copied as they are. Uploads appear on the site once converted. Files
+are identified by their contents, and a ZIP's limits are counted while it's unpacked.
+
+#### Sidecars
+
+In a ZIP, a `sidecars.json` describes the videos, or `clip.json` / `clip.mp4.json` sits next to
+`clip.mp4`. Every field is optional except `file` (a name in the ZIP) or `youtube` (a link):
+
+```json
+{
+  "videos": [
+    {
+      "file": "krabby-patty.mp4",
+      "title": "Krabby Patty (archived)",
+      "visible": true,
+      "source": {
+        "platform": "youtube",
+        "url": "https://www.youtube.com/watch?v=j8H4pm9Q-Rw",
+        "channel": "Original uploader",
+        "published": "2019-05-04",
+        "notes": "Removed from YouTube; my copy."
+      }
+    },
+    { "youtube": "https://youtu.be/qlCGh33eIFQ", "title": "A link to add and download" }
+  ]
+}
+```
+
+Platforms: youtube, tiktok, instagram, twitter, facebook, reddit, vimeo, other. The import
+report in the blade lists anything skipped and why. The dead clips from the original
+playlist are in [docs/dead-links.md](docs/dead-links.md), with a ready-made
+[sidecar](examples/dead-links-sidecars.json) for your archived copies.
+
+#### How clips play
+
+- **Uploads** play in the retro player. One whose source was YouTube is labelled *"Archived copy,
+  originally on YouTube"*, with a link to the original.
+- **YouTube clips are downloaded automatically** (new ones, and the ones already in the
+  library) and then play from your server: *"Playing a copy saved on this server · watch on
+  YouTube"*. Until then, or if a download fails, they play from YouTube's embed.
+  Set `YOUTUBE_DOWNLOAD=false` to keep embeds only. Downloading may be against YouTube's
+  terms, so make sure you're allowed to host the clips. If YouTube blocks your server
+  ("confirm you're not a bot"), see `YTDLP_COOKIES_FILE` in [`.env.example`](.env.example).
 
 ### Cloudflare Zero Trust (optional second lock)
 
 Everything sign-in related lives under one path, `/login`: the page, the sign-in server
 (`/login/auth/v1/`) and the admin API (`/login/api/`). The public site needs nothing under
-it. So with Cloudflare (Tunnel or proxied DNS) you can add a **Zero Trust → Access →
-Application** for `your-domain/login*` with your SSO policy, and nobody else even reaches the
-sign-in form. Password-reset links also go to `/login/auth/v1/verify`, so you'll pass the
-Access check before using one.
+it. With Cloudflare (Tunnel or proxied DNS), add a **Zero Trust → Access → Application** for
+`your-domain/login*` with your SSO policy, and nobody else even reaches the sign-in form.
 
 ### Using hosted Supabase instead
 
-Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env` and the site and API use your Supabase
-project for sign-in (the local `auth` service then sits idle). Create the user in Supabase,
-then `./setup.sh --email you@example.com` marks it as an admin. The clip library still lives
-in the local database.
+Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env` and sign-in uses your Supabase project
+(the local `auth` service then sits idle). Create the user in Supabase, then
+`docker compose run --rm setup --email you@example.com` marks it as an admin. The clip
+library still lives in the local database.
 
 ### Configuration
 
-All optional. Copy [`.env.example`](.env.example) to `.env`.
+All optional; see [`.env.example`](.env.example) for every setting with notes. The main ones:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `PORT` | `8080` | Port on this machine (bound to 127.0.0.1). |
+| `DATA_DIR` | `./data/burger` | Where everything is kept. |
+| `PORT` | `8080` | Port for the site, once you open it (127.0.0.1 only). |
 | `SITE_URL` | `http://localhost:8080` | The address people use. Links in reset emails point here. |
-| `MAX_UPLOAD_MB` | `500` | Largest video upload. |
+| `MAX_UPLOAD_MB`, `MAX_IMPORT_MB` | `500`, `4096` | Largest upload (and each video in a ZIP); most a ZIP may unpack to. |
+| `YOUTUBE_DOWNLOAD` | `true` | Download YouTube clips and serve them locally. |
+| `YTDLP_COOKIES_FILE` | empty | Cookies for yt-dlp if YouTube blocks your server. |
+| `WORKER_THREADS`, `WORKER_MEM_LIMIT` | `2`, `2g` | Conversion resources. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Mailpit | Real email for password resets. |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | empty | Use a hosted Supabase project for sign-in. The **anon / publishable** key only: containers refuse `service_role` / `sb_secret_` keys. |
-| `TRUSTED_PROXIES` | empty | IPs/CIDRs of a reverse proxy in front (comma separated), so rate limits and logs see each visitor's real IP. |
-| `BURGER_IMAGE`, `BURGER_API_IMAGE` | GHCR `:latest` | Use pinned versions or a fork's images. |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | empty | Use a hosted Supabase project for sign-in (anon / publishable key only). |
+| `TRUSTED_PROXIES` | empty | IPs/CIDRs of a reverse proxy in front, so rate limits see real visitor IPs. |
+| `BURGER_IMAGE`, `BURGER_API_IMAGE` | GHCR `:latest` | Pinned versions or a fork's images. |
 
-Settings are read when the containers start, so the same images work everywhere and no keys
-are baked in. Generated passwords and the signing key live in the `secrets` volume, never in
-`.env`.
-
-### Public site with HTTPS
-
-[`examples/docker-compose.https.yml`](examples/docker-compose.https.yml) adds Caddy with
-automatic Let's Encrypt certificates in front of the full stack:
+### Building the images yourself
 
 ```bash
-# .env: DOMAIN=burger.example.com, SITE_URL=https://burger.example.com, plus SMTP_*
-export COMPOSE_FILE=docker-compose.yml:examples/docker-compose.https.yml
-docker compose up -d && ./setup.sh
+git clone https://github.com/taghead/burger.andrewchander.com && cd burger.andrewchander.com
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
-
-Using your own proxy (Traefik, nginx, Cloudflare Tunnel…)? Have it send
-`X-Forwarded-Proto: https` (the site then adds HSTS) and set `TRUSTED_PROXIES` to its address.
 
 ### "manifest unknown" when pulling?
 
 The images only exist once the **CI/CD** workflow has passed on `main` (see the Actions
-tab), and each package (`burger.andrewchander.com` and `burger.andrewchander.com/api`) must be
-set to **Public** for anonymous pulls. Until then `setup.sh` builds them locally
-automatically, or run `docker compose up -d --build`.
+tab), and both packages (`burger.andrewchander.com` and `burger.andrewchander.com/api`) must
+be **Public** for anonymous pulls. Until then, build them as above (`setup.sh` does it
+automatically).
 
 > Forked this repo? Swap `taghead/burger.andrewchander.com` for your own `owner/repo` (or set
 > `BURGER_IMAGE` / `BURGER_API_IMAGE` in `.env`).
@@ -155,9 +238,10 @@ test ──┬── image ─────────────── Docker 
   Dockerfiles, shell, workflows), audits dependencies, runs unit + property-based tests,
   script tests and the API's tests against a real PostgreSQL, and builds.
 - **image**: builds both images, smoke-tests the site locked down, runs the browser suites
-  against it, then starts the **whole Compose stack**, creates an admin the way `setup.sh`
-  does and runs the admin browser tests (YouTube add, upload, the YouTube-style player,
-  edit/hide/delete, a real password reset through Mailpit). Then it publishes `:latest`,
+  against it, then starts the **whole Compose stack**, creates an admin the way the compose
+  file describes and runs the admin browser tests (blades, YouTube add, upload with a sidecar,
+  conversion and downloads by the worker, the retro player, a ZIP import, edit/hide/delete,
+  a real password reset through Mailpit). Then it publishes `:latest`,
   `:sha-…` and, for tags like `v2.4.0`, `:2.4.0` / `:2.4`, with SBOMs and signed provenance.
   If anything fails, the run log shows the containers' logs and screenshots are attached to
   the run as an artifact.
@@ -218,9 +302,16 @@ locked down, because Pages can't send custom headers:
 - Video IDs are validated and embeds are locked to `youtube-nocookie.com` in a sandboxed iframe.
 - Sign-in uses supabase-js v2 with PKCE against the local auth server (or your Supabase project); generic messages (no account enumeration); password rules (10+ characters) enforced by the server; client-side cool-down plus server rate limits. With hosted Supabase, set the same password length and rate limits in **Supabase → Authentication**.
 
+**Media worker**
+- ffmpeg and yt-dlp run in their own container (non-root, read-only, no capabilities, memory-capped), separate from the API.
+- Inputs are opened only with real video demuxers over the file protocol, so a "video" that is secretly a playlist can't make ffmpeg read other files or fetch URLs. Every run has a time limit.
+- ZIP entries are never written under their own names; sizes are counted while unpacking (zip-bomb safe); encrypted and unknown entries are skipped and reported.
+- yt-dlp runs without config files or cache, with a size cap and a time limit, and is only ever given an 11-character video id.
+
 **Admin area and uploads**
 - Sign-up is off; admins come only from `setup.sh`. The admin API checks every request's token with the sign-in server and requires a confirmed email on the admin list.
 - The auth server's own admin endpoints are never reachable through the site. The JWT signing key is only in the auth server and the one-off `setup` container; the API never sees it (it has its own secrets volume with just its database password).
+- `./data/burger` is root-only (0700); secrets are generated on first start by `burger-init`, which has no network.
 - Each service has its own least-privilege database role (`auth_admin` → schema `auth`, `burger_api` → schema `burger`); random passwords are generated on first start.
 - Uploads are streamed to disk, stopped at the size limit, identified by their first bytes (not name or declared type), saved under random UUID names and served only by that exact pattern with a video content type, `nosniff` and `media-src 'self'`. Failed or interrupted uploads leave nothing behind.
 - All input is validated on the server (links must be http(s) without credentials, no markup in text fields, real dates), and the browser re-validates what the API sends back.
@@ -231,9 +322,9 @@ locked down, because Pages can't send custom headers:
 
 ## Burger clips
 
-Clips live in [`src/app/videos.json`](src/app/videos.json). Short, silly, meme-style burger content: Krabby Patties, *borgir*, *hamburger cheeseburger big mac whopper*, odd fast-food ads.
+The built-in list is [`src/app/videos.json`](src/app/videos.json): the original 2021 clips that are still online. The ones that died are listed, not replaced, in [docs/dead-links.md](docs/dead-links.md).
 
-- With the full stack, add, upload, hide and remove clips in the admin area at `/login`.
+- With the full stack, add, upload, bulk-import, hide and remove clips in the admin area at `/login`.
 - For the built-in list (quick start, GitHub Pages, and the first start of a new library): `{ "id": "<11-char YouTube id>", "title": "…" }`
 - Check they're all still alive and embeddable: `npm run check:videos` (also runs weekly in CI and on PRs that touch the list).
 

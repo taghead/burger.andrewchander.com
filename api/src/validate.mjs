@@ -107,21 +107,50 @@ export function bool(value, fallback) {
 
 /**
  * Identifies a video container from its first bytes. Returns { mime, ext } or null.
- * Only formats browsers play natively are accepted; the declared type is ignored.
+ * The declared type and file name are ignored.
  */
 export function sniffVideo(head) {
   if (!head || head.length < 12) return null;
-  // ISO base media (MP4 / QuickTime): size(4) 'ftyp' brand(4)
+  // ISO base media (MP4 / QuickTime / 3GP): size(4) 'ftyp' brand(4)
   if (head.toString('latin1', 4, 8) === 'ftyp') {
     const brand = head.toString('latin1', 8, 12);
     if (brand === 'qt  ') return { mime: 'video/quicktime', ext: 'mov' };
+    if (brand.startsWith('3g')) return { mime: 'video/3gpp', ext: '3gp' };
     return { mime: 'video/mp4', ext: 'mp4' };
   }
-  // Matroska / WebM: EBML magic, then a DocType of "webm" within the header
+  // Matroska / WebM: EBML magic, DocType "webm" or "matroska" in the header
   if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) {
-    return head.subarray(0, 64).includes(Buffer.from('webm')) ? { mime: 'video/webm', ext: 'webm' } : null;
+    const h = head.subarray(0, 64);
+    if (h.includes(Buffer.from('webm'))) return { mime: 'video/webm', ext: 'webm' };
+    if (h.includes(Buffer.from('matroska'))) return { mime: 'video/x-matroska', ext: 'mkv' };
+    return null;
   }
   if (head.toString('latin1', 0, 4) === 'OggS') return { mime: 'video/ogg', ext: 'ogv' };
+  if (head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'AVI ') return { mime: 'video/x-msvideo', ext: 'avi' };
+  if (head.toString('latin1', 0, 3) === 'FLV') return { mime: 'video/x-flv', ext: 'flv' };
+  // MPEG program stream (pack header) and transport stream (sync byte every 188 bytes)
+  if (head[0] === 0x00 && head[1] === 0x00 && head[2] === 0x01 && head[3] === 0xba) return { mime: 'video/mpeg', ext: 'mpg' };
+  if (head.length > 188 && head[0] === 0x47 && head[188] === 0x47) return { mime: 'video/mp2t', ext: 'ts' };
+  // ASF (WMV): fixed 16-byte GUID
+  if (head.subarray(0, 8).equals(Buffer.from([0x30, 0x26, 0xb2, 0x75, 0x8e, 0x66, 0xcf, 0x11]))) return { mime: 'video/x-ms-wmv', ext: 'wmv' };
+  return null;
+}
+
+/** Video formats browsers play as-is from this server (everything else is converted to WebM). */
+export const PLAYABLE = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', ogv: 'video/ogg' };
+
+/**
+ * Classifies an upload by its first bytes: a video (any container above), a ZIP of
+ * videos and sidecars, or a sidecar JSON file. Returns { type, ext, mime } or null.
+ */
+export function sniffUpload(head) {
+  const video = sniffVideo(head);
+  if (video) return { type: 'video', ...video };
+  if (head && head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
+    return { type: 'zip', ext: 'zip', mime: 'application/zip' };
+  }
+  const text = head ? head.toString('utf8').replace(/^\uFEFF/, '').trimStart() : '';
+  if (text.startsWith('{') || text.startsWith('[')) return { type: 'json', ext: 'json', mime: 'application/json' };
   return null;
 }
 

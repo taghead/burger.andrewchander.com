@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+# Optional helper: does steps 1 and 2 from docker-compose.yml's comments for you.
 # Starts the full self-hosted stack and creates (or updates) an admin account.
+# (Without it: `docker compose up -d`, then `docker compose run --rm setup --email …`.)
 #
 #   ./setup.sh                          # asks for an email and password
 #   ./setup.sh --email you@example.com  # asks only for the password
@@ -34,13 +36,39 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# docker-compose.yml publishes no ports. Offer to open the site (and the email
+# viewer) on this machine only, through an override file Compose reads by itself.
+if [ ! -f docker-compose.override.yml ] && [ -z "${COMPOSE_FILE:-}" ] && [ "$action" = create ]; then
+  read -r -p "Open the site on this machine at http://localhost:${PORT:-8080}? [Y/n] " answer
+  case "${answer:-y}" in
+    [Yy]*)
+      # shellcheck disable=SC2016 # written literally: Compose expands ${PORT} itself
+      {
+        echo '# Written by setup.sh: makes the site reachable on this machine only.'
+        echo '# Delete this file (then `docker compose up -d`) to close the ports again.'
+        echo 'services:'
+        echo '  web:'
+        echo '    ports:'
+        echo '      - "127.0.0.1:${PORT:-8080}:8080"'
+        echo '  mail:'
+        echo '    ports:'
+        echo '      - "127.0.0.1:8025:8025"'
+      } > docker-compose.override.yml
+      echo "Wrote docker-compose.override.yml (ports on 127.0.0.1 only)."
+      ;;
+    *) echo "No ports opened: reach the site through your reverse proxy or tunnel (see docker-compose.yml)." ;;
+  esac
+fi
+
 # Pull the published images; fall back to building them here (e.g. a fork whose
 # images aren't published yet, or no internet access to ghcr.io).
 say "Starting the stack…"
-if [ "${BUILD:-}" = 1 ] || ! compose pull --quiet burger api 2>/dev/null; then
+if [ "${BUILD:-}" = 1 ] || ! compose pull --quiet web api 2>/dev/null; then
+  [ -f docker-compose.build.yml ] || die "the images couldn't be pulled, and docker-compose.build.yml isn't here to build them"
   echo "Building the images locally (this takes a few minutes the first time)…"
-  compose build burger api
-  compose --profile setup build setup 2>/dev/null || true
+  files=(-f docker-compose.yml -f docker-compose.build.yml)
+  [ -f docker-compose.override.yml ] && files+=(-f docker-compose.override.yml)
+  compose "${files[@]}" build web api
 fi
 compose up -d
 
@@ -48,7 +76,7 @@ compose up -d
 printf 'Waiting for the services to be healthy'
 for _ in $(seq 1 90); do
   unhealthy=0
-  for svc in db auth api burger; do
+  for svc in db auth api web; do
     id="$(compose ps -q "$svc")"
     status="$( [ -n "$id" ] && docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo missing)"
     [ "$status" = healthy ] || unhealthy=1
@@ -59,10 +87,10 @@ done
 echo
 if [ "$unhealthy" != 0 ]; then
   compose ps
-  die "the stack didn't become healthy in 3 minutes; see: docker compose logs auth api db"
+  die "the stack didn't become healthy in 3 minutes; see: docker compose logs init db auth api worker"
 fi
 
-run_setup() { compose --profile setup run --rm --no-deps -T setup "$@"; }
+run_setup() { compose run --rm --no-deps -T setup "$@"; }
 
 case "$action" in
   list) run_setup --list; exit 0 ;;
@@ -102,6 +130,10 @@ echo
 say "Done."
 echo "  Site:   $site"
 echo "  Admin:  $site/login"
-echo "  Emails: http://localhost:8025  (password-reset emails land here unless SMTP_* is set)"
+if [ -f docker-compose.override.yml ]; then
+  echo "  Emails: http://localhost:8025  (password-reset emails land here unless SMTP_* is set)"
+else
+  echo "  No ports are open: reach the site through your proxy or tunnel at http://burger-web:8080"
+fi
 echo
 echo "Tip: put /login* behind Cloudflare Zero Trust (or any SSO proxy) for a second lock on the admin area."

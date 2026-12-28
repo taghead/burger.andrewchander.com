@@ -1,20 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { rename, rm } from 'node:fs/promises';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import Busboy from 'busboy';
-import { HttpError, sniffVideo } from './validate.mjs';
+import { HttpError, sniffUpload } from './validate.mjs';
+
+export const INCOMING = 'incoming';
+const JSON_LIMIT = 1024 * 1024;
+const NOT_ACCEPTED = 'that file is not a video, a ZIP of videos or a sidecar .json';
 
 /**
- * Streams one multipart video upload to disk. The file is written under a temp
- * name, identified from its first bytes (the browser's declared type is
- * ignored), then renamed to <uuid>.<ext>. Anything unexpected deletes it.
- * Resolves { fields, file: { name, mime, size } }.
+ * Streams one multipart upload to <mediaDir>/incoming/, which nginx never serves.
+ * The file is written under a temp name and identified from its first bytes (the
+ * browser's declared type and the file name are ignored): a video in any common
+ * container, a ZIP, or a sidecar JSON file. It is then renamed to <uuid>.<ext> for
+ * the worker to convert. Anything unexpected deletes it.
+ * Resolves { fields, file: { name, type, ext, size, originalName } }.
  */
 export function receiveUpload(req, { mediaDir, maxBytes }) {
   return new Promise((resolve, reject) => {
     const type = req.headers['content-type'] ?? '';
-    if (!type.startsWith('multipart/form-data')) return reject(new HttpError(415, 'send the video as multipart/form-data'));
+    if (!type.startsWith('multipart/form-data')) return reject(new HttpError(415, 'send the file as multipart/form-data'));
 
     let bb;
     try {
@@ -23,6 +29,7 @@ export function receiveUpload(req, { mediaDir, maxBytes }) {
       return reject(new HttpError(400, 'malformed upload'));
     }
 
+    const dir = join(mediaDir, INCOMING);
     const fields = {};
     let tmpPath = null;
     let fileInfo = null;
@@ -38,46 +45,52 @@ export function receiveUpload(req, { mediaDir, maxBytes }) {
       fields[name] = value;
     });
 
-    bb.on('file', (name, stream) => {
+    bb.on('file', (name, stream, info) => {
       if (name !== 'file' || tmpPath) {
         fail(new HttpError(400, 'send exactly one file, in the "file" field'));
         stream.resume();
         return;
       }
       const id = randomUUID();
-      tmpPath = join(mediaDir, `.upload-${id}`);
+      tmpPath = join(dir, `.upload-${id}`);
       const out = createWriteStream(tmpPath, { flags: 'wx', mode: 0o644 });
       let head = Buffer.alloc(0);
       let size = 0;
-      let checked = false;
+      let kind = null;
+      let stopped = false;
+      const stop = (err) => {
+        fail(err);
+        if (stopped) return;
+        stopped = true;
+        stream.unpipe(out);
+        out.end();
+        stream.resume();
+      };
       stream.on('data', (chunk) => {
-        if (head.length < 64) head = Buffer.concat([head, chunk.subarray(0, 64 - head.length)]);
+        if (head.length < 512) head = Buffer.concat([head, chunk.subarray(0, 512 - head.length)]);
         size += chunk.length;
-        // As soon as the header is in, stop writing anything that isn't a video.
-        if (!checked && head.length >= 64) {
-          checked = true;
-          if (!sniffVideo(head)) {
-            fail(new HttpError(415, 'that file is not an MP4, WebM, MOV or Ogg video'));
-            stream.unpipe(out);
-            out.end();
-            stream.resume();
-          }
+        // As soon as the header is in, stop writing anything we don't accept.
+        if (!kind && !stopped && head.length >= 512) {
+          kind = sniffUpload(head);
+          if (!kind) stop(new HttpError(415, NOT_ACCEPTED));
         }
+        if (kind?.type === 'json' && size > JSON_LIMIT) stop(new HttpError(413, 'a sidecar .json may be at most 1 MB'));
       });
-      stream.on('limit', () => fail(new HttpError(413, `the video is larger than ${Math.round(maxBytes / 1024 / 1024)} MB`)));
+      stream.on('limit', () => fail(new HttpError(413, `the file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB`)));
       writing = new Promise((done) => {
         out.on('finish', done);
         out.on('error', (err) => {
-          fail(new HttpError(500, `could not save the video (${err.code ?? 'error'})`));
+          fail(new HttpError(500, `could not save the file (${err.code ?? 'error'})`));
           done();
         });
       });
       stream.pipe(out);
       stream.on('end', () => {
-        const kind = sniffVideo(head);
+        kind ??= sniffUpload(head);
         if (size === 0) fail(new HttpError(400, 'the file is empty'));
-        else if (!kind) fail(new HttpError(415, 'that file is not an MP4, WebM, MOV or Ogg video'));
-        fileInfo = { id, size, ...(kind ?? {}) };
+        else if (!kind) fail(new HttpError(415, NOT_ACCEPTED));
+        const originalName = typeof info?.filename === 'string' ? info.filename.slice(0, 255) : null;
+        fileInfo = { id, size, originalName, ...(kind ?? {}) };
       });
     });
 
@@ -87,19 +100,25 @@ export function receiveUpload(req, { mediaDir, maxBytes }) {
       const cleanup = () => (tmpPath ? rm(tmpPath, { force: true }) : Promise.resolve());
       if (failure || !fileInfo) {
         await cleanup();
-        return reject(failure ?? new HttpError(400, 'no video was attached'));
+        return reject(failure ?? new HttpError(400, 'no file was attached'));
       }
       const name = `${fileInfo.id}.${fileInfo.ext}`;
       try {
-        await rename(tmpPath, join(mediaDir, name));
+        await rename(tmpPath, join(dir, name));
       } catch {
         await cleanup();
-        return reject(new HttpError(500, 'could not save the video'));
+        return reject(new HttpError(500, 'could not save the file'));
       }
-      resolve({ fields, file: { name, mime: fileInfo.mime, size: fileInfo.size } });
+      resolve({
+        fields,
+        file: { name, type: fileInfo.type, ext: fileInfo.ext, size: fileInfo.size, originalName: fileInfo.originalName },
+      });
     });
 
     req.on('aborted', () => fail(new HttpError(400, 'upload was interrupted')));
-    req.pipe(bb);
+    mkdir(dir, { recursive: true }).then(
+      () => req.pipe(bb),
+      () => reject(new HttpError(500, 'could not save the file')),
+    );
   });
 }

@@ -52,8 +52,8 @@ export async function seed(pool, seedFile) {
   for (const v of list) {
     if (typeof v?.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(v.id) || typeof v.title !== 'string') continue;
     await pool.query(
-      `INSERT INTO videos (kind, youtube_id, title, source_platform, source_url, created_by)
-       VALUES ('youtube', $1, $2, 'youtube', $3, 'seed') ON CONFLICT DO NOTHING`,
+      `INSERT INTO videos (kind, youtube_id, title, status, source_platform, source_url, created_by)
+       VALUES ('youtube', $1, $2, 'pending', 'youtube', $3, 'seed') ON CONFLICT DO NOTHING`,
       [v.id, v.title.slice(0, 200), `https://www.youtube.com/watch?v=${v.id}`],
     );
     added++;
@@ -78,15 +78,34 @@ export function toClip(row, { admin = false } = {}) {
     },
   };
   if (row.kind === 'youtube') clip.youtubeId = row.youtube_id;
-  else {
+  // A playable local file: converted uploads, and downloaded YouTube clips.
+  if (row.status === 'ready' && row.file_name) {
     clip.src = `uploads/${row.file_name}`;
     clip.mime = row.mime;
   }
   if (admin) {
     clip.visible = row.visible;
+    clip.status = row.status;
+    clip.statusMessage = row.status_message ?? null;
     clip.sizeBytes = row.size_bytes === null ? null : Number(row.size_bytes);
+    clip.durationS = row.duration_s ?? null;
     clip.createdAt = row.created_at;
     clip.createdBy = row.created_by;
   }
   return clip;
+}
+
+/** Public list: YouTube clips always (embed or local copy); uploads once converted. */
+export const PUBLIC_WHERE = "visible AND (kind = 'youtube' OR (status = 'ready' AND file_name IS NOT NULL))";
+
+export function toImport(row) {
+  return {
+    id: row.id,
+    name: row.original_name,
+    status: row.status,
+    added: row.added,
+    errors: row.errors ?? [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }

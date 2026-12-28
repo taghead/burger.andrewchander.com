@@ -43,8 +43,9 @@ if [ -n "$SUPABASE_URL" ] || [ -n "$SUPABASE_ANON_KEY" ]; then
   # support for interval repetition).
   key_length=${#SUPABASE_ANON_KEY}
 
-  [ "$key_length" -ge 20 ] && [ "$key_length" -le 2048 ] \
-    || fail "SUPABASE_ANON_KEY has an unexpected length"
+  if [ "$key_length" -lt 20 ] || [ "$key_length" -gt 2048 ]; then
+    fail "SUPABASE_ANON_KEY has an unexpected length"
+  fi
 
   printf '%s' "$SUPABASE_ANON_KEY" | grep -Eq '^[A-Za-z0-9._-]+$' \
     || fail "SUPABASE_ANON_KEY has unexpected characters"

@@ -1,20 +1,24 @@
-# Quick start: just the site, one container, nothing else to set up.
+# Quick start: just the site, one container, no admin area.
 #
+#   curl -O https://raw.githubusercontent.com/taghead/burger.andrewchander.com/main/docker-compose.quickstart.yml
 #   docker compose -f docker-compose.quickstart.yml up -d
-#   open http://localhost:8080
 #
-# Plays the built-in playlist. There's no admin area or uploads in this mode
-# (/login says so): for those, use the full stack in docker-compose.yml (./setup.sh).
+# No port is published by default. To open it on this machine, uncomment the
+# `ports:` lines below and run the command again; then visit http://localhost:8080.
+# (Or point a reverse proxy / Cloudflare Tunnel at http://burger-web:8080.)
+#
+# It plays the built-in playlist. For the admin area, uploads and local copies of
+# YouTube clips, use the full stack in docker-compose.yml.
 
 name: burger-quickstart
 
 services:
-  burger:
+  web:
+    container_name: burger-web
     image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
-    build: . # used if the image can't be pulled
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${PORT:-8080}:8080" # drop "127.0.0.1:" to allow other machines
+    # ports:
+    #   - "127.0.0.1:${PORT:-8080}:8080"   # drop "127.0.0.1:" to allow other machines
     user: "101:101"
     read_only: true
     tmpfs:

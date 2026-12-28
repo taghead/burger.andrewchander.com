@@ -5,10 +5,24 @@
 
 html
   color-scheme: dark
-  @include mat.theme((color: (theme-type: dark, primary: mat.$orange-palette, tertiary: mat.$yellow-palette), typography: Roboto, density: 0))
+  // The 2021 look: Material dark with blue-grey and amber, see-through panels over a
+  // fast-food doodle wallpaper. (M3 has no blue-grey palette; the blue-grey parts are
+  // set with the --burger-* colours below.)
+  @include mat.theme((color: (theme-type: dark, primary: mat.$azure-palette, tertiary: mat.$yellow-palette), typography: Roboto, density: 0))
   --burger-text: #ffffff
   --burger-text-accent: #ffe3d7
-  --burger-surface: #1e1e1ef0
+  --burger-blue-grey: #546e7a
+  --burger-blue-grey-light: #78909c
+  --burger-amber: #ffd740
+  --burger-surface: rgba(30, 30, 30, 0.82)
+  --burger-veil: rgba(0, 0, 0, 0.43)
+  --burger-heading-font: Georgia, 'Times New Roman', Times, serif
+  // Light blue-grey with very dark text: readable as a button fill and as outline text on dark.
+  --mat-sys-primary: #b0bec5
+  --mat-sys-on-primary: #102027
+  --mat-expansion-container-background-color: var(--burger-surface)
+  --mat-toolbar-container-background-color: var(--burger-surface)
+  --mat-sidenav-container-background-color: rgba(30, 30, 30, 0.94)
 
 html, body
   margin: 0
@@ -17,9 +31,15 @@ html, body
 body
   font-family: Roboto, 'Helvetica Neue', sans-serif
   color: var(--burger-text)
-  background-color: #2a1a10
-  background-image: radial-gradient(circle at 20% 20%, rgba(255, 170, 60, 0.18), transparent 40%), radial-gradient(circle at 80% 70%, rgba(200, 60, 30, 0.2), transparent 45%), radial-gradient(circle at 50% 100%, rgba(120, 180, 60, 0.12), transparent 50%)
+  background-color: #141414
+  // The veil darkens the doodles so text and video stay easy to read.
+  background-image: linear-gradient(var(--burger-veil), var(--burger-veil)), url('./burger-doodles.svg')
+  background-size: auto, 300px 300px
+  background-repeat: repeat
   background-attachment: fixed
+
+:focus-visible
+  outline-color: var(--burger-amber)
 
 // Plain-text fallback written by main.ts if the app cannot start.
 .startup-error
@@ -35,3 +55,89 @@ app-root:empty::before
   text-align: center
   opacity: 0.8
 
+
+// ---- Start-up: the page assembles after the intro (see boot-intro.ts) ----
+// While the intro plays, the page waits out of sight; then each piece flies in.
+html.burger-intro
+  app-header, .main > *, app-footer
+    opacity: 0
+
+html.burger-assemble
+  app-header
+    animation: burger-drop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both
+  .main > h1
+    animation: burger-zoom 0.7s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1.3) both
+  .main > .player, .main > app-archived-player
+    animation: burger-flip 0.8s 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) both
+  .main > .now-playing
+    animation: burger-rise 0.6s 0.45s ease-out both
+  .main > .consume
+    animation: burger-pop 0.6s 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both
+  app-footer
+    animation: burger-rise 0.6s 0.7s ease-out both
+
+@keyframes burger-drop
+  from
+    transform: translateY(-100%)
+    opacity: 0
+
+@keyframes burger-zoom
+  from
+    transform: scale(2.2)
+    opacity: 0
+    filter: blur(6px)
+
+@keyframes burger-flip
+  from
+    transform: perspective(900px) rotateX(70deg) translateY(40px)
+    opacity: 0
+
+@keyframes burger-rise
+  from
+    transform: translateY(30px)
+    opacity: 0
+
+@keyframes burger-pop
+  from
+    transform: scale(0)
+    opacity: 0
+
+@media (prefers-reduced-motion: reduce)
+  html.burger-assemble *
+    animation: none !important
+
+// Light Material colours inside the light Xbox 360-style blade panels.
+.blade-light
+  color-scheme: light
+  @include mat.theme((color: (theme-type: light, primary: mat.$green-palette, tertiary: mat.$orange-palette)))
+  --mat-sys-primary: #3d7a00
+
+// Kept for screen readers and headings navigation, hidden on screen.
+.visually-hidden
+  position: absolute !important
+  width: 1px
+  height: 1px
+  margin: -1px
+  padding: 0
+  overflow: hidden
+  clip: rect(0 0 0 0)
+  white-space: nowrap
+  border: 0
+
+// A short screen shake for the burger moments that hit hard (not with reduced motion).
+html.burger-shake app-root
+  animation: burger-shake 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) both
+
+@keyframes burger-shake
+  10%, 90%
+    transform: translate(-2px, 1px)
+  20%, 80%
+    transform: translate(4px, -2px)
+  30%, 50%, 70%
+    transform: translate(-6px, 2px)
+  40%, 60%
+    transform: translate(6px, -1px)
+
+@media (prefers-reduced-motion: reduce)
+  html.burger-shake app-root
+    animation: none

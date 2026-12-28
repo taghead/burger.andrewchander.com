@@ -1,0 +1,441 @@
+// Burger moments. Every scene is short, never flashes rapidly, and lets clicks through.
+.layer
+  position: fixed
+  inset: 0
+  z-index: 900
+  pointer-events: none
+  overflow: hidden
+
+canvas
+  position: absolute
+  inset: 0
+  width: 100%
+  height: 100%
+
+// ---- the caption every moment shows ----
+.caption
+  position: absolute
+  left: 50%
+  top: 38%
+  margin: 0
+  padding: 0.4rem 1rem
+  transform: translateX(-50%)
+  font: 900 clamp(1.4rem, 4.5vw, 3.2rem)/1.1 Impact, 'Arial Black', sans-serif
+  letter-spacing: 0.04em
+  color: #ffe3d7
+  text-align: center
+  white-space: nowrap
+  text-shadow: 0 0 12px rgba(0, 0, 0, 0.9), 3px 3px 0 #000
+  animation: cap-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both, cap-out 0.4s ease-in both
+  animation-delay: 0s, var(--out, 2.2s)
+
+.still .caption
+  top: auto
+  bottom: 12%
+  padding: 0.6rem 1.2rem
+  border-radius: 12px
+  background: rgba(0, 0, 0, 0.75)
+  font-size: 1.4rem
+  animation: none
+
+@keyframes cap-in
+  from
+    transform: translateX(-50%) scale(2.5)
+    opacity: 0
+@keyframes cap-out
+  to
+    opacity: 0
+
+// ---- explode ----
+.fx-explode
+  --out: 2.2s
+  .flash
+    position: absolute
+    left: 50%
+    top: 50%
+    width: 40vmax
+    height: 40vmax
+    margin: -20vmax 0 0 -20vmax
+    border-radius: 50%
+    background: radial-gradient(#fff6c8, rgba(255, 170, 40, 0.7) 40%, transparent 70%)
+    animation: boom 0.9s ease-out both
+
+@keyframes boom
+  from
+    transform: scale(0.1)
+    opacity: 1
+  to
+    transform: scale(1.6)
+    opacity: 0
+
+// ---- commercial break ----
+.fx-commercial
+  --out: 2.3s
+  .static
+    opacity: 0.55
+    image-rendering: pixelated
+    animation: cap-out 0.4s 2.3s both
+  .bars
+    position: absolute
+    inset: 30% 10% auto
+    height: 22%
+    display: flex
+    border: 4px solid #000
+    animation: cap-out 0.4s 2.3s both
+    span
+      flex: 1
+  .caption
+    top: 58%
+    font-family: 'Courier New', monospace
+    font-weight: 700
+
+// ---- anime walk ----
+.fx-anime
+  --out: 3.8s
+  .walker
+    position: absolute
+    bottom: 2vh
+    left: -160px
+    width: clamp(90px, 12vw, 150px)
+    animation: walk 4.2s linear both
+  .bob
+    animation: bob 0.35s ease-in-out infinite alternate
+  .leg-a
+    transform-origin: 48px 140px
+    animation: step 0.35s ease-in-out infinite alternate
+  .leg-b
+    transform-origin: 70px 140px
+    animation: step 0.35s ease-in-out infinite alternate-reverse
+  .hearts
+    position: absolute
+    bottom: 26vh
+    left: 0
+    font-size: 1.6rem
+    color: #ff7aa2
+    animation: walk 4.2s linear both, float 1s ease-in-out infinite alternate
+  .caption
+    top: auto
+    bottom: 30vh
+    font-family: 'Segoe UI', Roboto, sans-serif
+    font-weight: 800
+    color: #ffd6e5
+
+@keyframes walk
+  to
+    transform: translateX(calc(100vw + 200px))
+@keyframes bob
+  to
+    transform: translateY(-4px)
+@keyframes step
+  from
+    transform: rotate(-18deg)
+  to
+    transform: rotate(18deg)
+@keyframes float
+  to
+    translate: 0 -10px
+
+// ---- dance ----
+.fx-dance
+  --out: 3.2s
+  .spot
+    position: absolute
+    top: -20vh
+    width: 30vw
+    height: 140vh
+    opacity: 0.35
+    transform-origin: 50% 0
+    mix-blend-mode: screen
+    animation: sweep 1.8s ease-in-out infinite alternate, cap-out 0.4s 3.2s both
+    &.s1
+      left: 5vw
+      background: linear-gradient(rgba(255, 60, 160, 0.9), transparent 80%)
+    &.s2
+      left: 35vw
+      background: linear-gradient(rgba(60, 200, 255, 0.9), transparent 80%)
+      animation-delay: -0.6s, 3.2s
+    &.s3
+      left: 65vw
+      background: linear-gradient(rgba(140, 255, 60, 0.9), transparent 80%)
+      animation-delay: -1.2s, 3.2s
+    clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%)
+  .dancers
+    position: absolute
+    bottom: 4vh
+    left: 0
+    right: 0
+    display: flex
+    justify-content: space-evenly
+    animation: cap-out 0.4s 3.2s both
+  .dancer
+    font-size: clamp(2rem, 6vw, 4rem)
+    animation: dance 0.5s ease-in-out infinite alternate
+    &:nth-child(even)
+      animation-direction: alternate-reverse
+
+@keyframes sweep
+  from
+    transform: rotate(-25deg)
+  to
+    transform: rotate(25deg)
+@keyframes dance
+  from
+    transform: translateY(0) rotate(-12deg)
+  to
+    transform: translateY(-30px) rotate(12deg)
+
+// ---- crescent slash ----
+.fx-tensho
+  --out: 1.6s
+  .crescent
+    position: absolute
+    left: -40vw
+    top: 10vh
+    width: 70vmin
+    filter: drop-shadow(0 0 20px rgba(255, 40, 40, 0.8))
+    animation: crescent 1.1s cubic-bezier(0.5, 0, 0.3, 1) both
+  .slash-line
+    position: absolute
+    left: -10%
+    right: -10%
+    top: 50%
+    height: 3px
+    background: linear-gradient(90deg, transparent, #fff, #ff3b3b, transparent)
+    transform: rotate(-18deg) scaleX(0)
+    animation: slash 0.5s 0.35s ease-out both
+
+@keyframes crescent
+  to
+    transform: translateX(160vw) rotate(-20deg)
+    opacity: 0.2
+@keyframes slash
+  50%
+    transform: rotate(-18deg) scaleX(1)
+    opacity: 1
+  to
+    transform: rotate(-18deg) scaleX(1)
+    opacity: 0
+
+// ---- magnum ----
+.fx-magnum
+  --out: 2.5s
+  .hole
+    position: absolute
+    width: 90px
+    margin: -45px 0 0 -45px
+    opacity: 0
+    animation: hole 0.15s ease-out forwards, cap-out 0.5s 2.4s forwards
+    &:nth-of-type(2)
+      animation-delay: 0.45s, 2.4s
+    &:nth-of-type(3)
+      animation-delay: 0.9s, 2.4s
+  .crosshair
+    position: absolute
+    left: 50%
+    top: 50%
+    width: 90px
+    height: 90px
+    margin: -45px
+    border: 2px solid rgba(255, 50, 50, 0.85)
+    border-radius: 50%
+    background: linear-gradient(rgba(255, 50, 50, 0.85), rgba(255, 50, 50, 0.85)) center / 2px 100% no-repeat, linear-gradient(rgba(255, 50, 50, 0.85), rgba(255, 50, 50, 0.85)) center / 100% 2px no-repeat
+    animation: aim 0.4s ease-out both, cap-out 0.3s 0.4s both
+
+@keyframes hole
+  from
+    transform: scale(1.8)
+    opacity: 0
+  to
+    transform: scale(1)
+    opacity: 1
+@keyframes aim
+  from
+    transform: scale(2.5)
+    opacity: 0
+
+// ---- the burger bride ----
+.fx-bride
+  --out: 2.6s
+  .wipe
+    position: absolute
+    inset: -20%
+    background: #f5c518
+    transform: translateX(-130%) skewX(-20deg)
+    animation: wipe 1.1s cubic-bezier(0.6, 0, 0.4, 1) both
+    span
+      position: absolute
+      top: 0
+      bottom: 0
+      left: 46%
+      width: 6%
+      background: #111
+  .halves
+    position: absolute
+    left: 50%
+    top: 55%
+    font-size: clamp(5rem, 16vw, 11rem)
+    transform: translate(-50%, -50%)
+    animation: cap-out 0.4s 2.6s both
+  .half
+    position: absolute
+    left: 0
+    top: 0
+    transform: translate(-50%, -50%)
+    &.left
+      clip-path: polygon(0 0, 52% 0, 48% 100%, 0 100%)
+      animation: half-left 0.6s 1.1s ease-out forwards
+    &.right
+      clip-path: polygon(52% 0, 100% 0, 100% 100%, 48% 100%)
+      animation: half-right 0.6s 1.1s ease-out forwards
+  .caption
+    color: #111
+    text-shadow: 0 0 6px #f5c518
+    animation-delay: 0.6s, var(--out)
+
+@keyframes wipe
+  60%
+    transform: translateX(0) skewX(-20deg)
+  to
+    transform: translateX(0) skewX(-20deg)
+    opacity: 0.25
+@keyframes half-left
+  to
+    transform: translate(-75%, -40%) rotate(-12deg)
+@keyframes half-right
+  to
+    transform: translate(-25%, -60%) rotate(12deg)
+
+// ---- enter the burger ----
+.fx-dragon
+  --out: 2.1s
+  .speed
+    position: absolute
+    inset: 35% 0
+    background: repeating-linear-gradient(0deg, transparent 0 18px, rgba(255, 255, 255, 0.25) 18px 20px)
+    animation: speed 0.9s ease-out both
+  .kicker
+    position: absolute
+    left: -20vw
+    top: 42%
+    font-size: clamp(4rem, 12vw, 8rem)
+    animation: kick 0.9s cubic-bezier(0.6, 0, 0.2, 1) both
+    .foot
+      position: absolute
+      right: -0.5em
+      bottom: 0.1em
+      font-size: 0.5em
+      transform: rotate(-60deg)
+  .impact
+    position: absolute
+    left: 70%
+    top: 40%
+    font-size: clamp(4rem, 10vw, 7rem)
+    opacity: 0
+    animation: impact 0.5s 0.8s ease-out both
+  .caption
+    font-family: 'Georgia', serif
+    font-style: italic
+    color: #ffd23f
+
+@keyframes speed
+  from
+    transform: scaleX(0)
+    transform-origin: left
+  60%
+    transform: scaleX(1)
+  to
+    opacity: 0
+@keyframes kick
+  to
+    transform: translateX(85vw) rotate(-15deg)
+@keyframes impact
+  0%
+    transform: scale(0.2)
+    opacity: 0
+  40%
+    transform: scale(1.3)
+    opacity: 1
+  to
+    transform: scale(1)
+    opacity: 0
+
+// ---- chapter card ----
+.fx-chapter
+  --out: 2.6s
+  background: rgba(0, 0, 0, 0.82)
+  animation: cap-in-plain 0.3s ease-out both, cap-out 0.4s 2.6s both
+  .letterbox
+    position: absolute
+    left: 0
+    right: 0
+    height: 12vh
+    background: #000
+    &.top
+      top: 0
+      animation: bar-top 0.5s ease-out both
+    &.bottom
+      bottom: 0
+      animation: bar-bottom 0.5s ease-out both
+  .caption
+    top: 50%
+    transform: translate(-50%, -50%)
+    font: 700 clamp(1.2rem, 3.5vw, 2.4rem)/1.2 'Futura', 'Century Gothic', 'Trebuchet MS', sans-serif
+    color: #fff
+    text-shadow: none
+    letter-spacing: 0.12em
+    animation: none
+
+@keyframes cap-in-plain
+  from
+    opacity: 0
+@keyframes bar-top
+  from
+    transform: translateY(-100%)
+@keyframes bar-bottom
+  from
+    transform: translateY(100%)
+
+// ---- creep ----
+.fx-creep
+  --out: 3.4s
+  .dark
+    position: absolute
+    inset: 0
+    background: radial-gradient(circle at 50% 55%, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.92) 60%)
+    // a slow flicker (well under 3 per second)
+    animation: flicker 1.6s ease-in-out infinite alternate, cap-out 0.5s 3.3s both
+  .eyes
+    position: absolute
+    left: 50%
+    top: 46%
+    display: flex
+    gap: 3.5rem
+    transform: translateX(-50%)
+    animation: cap-out 0.5s 3.3s both
+    span
+      width: 34px
+      height: 14px
+      border-radius: 50%
+      background: radial-gradient(#ffdddd, #ff1a1a 45%, #600 80%)
+      box-shadow: 0 0 22px 6px rgba(255, 0, 0, 0.5)
+      animation: blink 1.9s ease-in-out infinite
+  .caption
+    top: 62%
+    font: italic 400 clamp(1.1rem, 3vw, 2rem) Georgia, serif
+    color: #ff9a9a
+    letter-spacing: 0.2em
+
+@keyframes flicker
+  from
+    opacity: 1
+  to
+    opacity: 0.75
+@keyframes blink
+  0%, 44%, 52%, 100%
+    transform: scaleY(1)
+  48%
+    transform: scaleY(0.1)
+
+@media (prefers-reduced-motion: reduce)
+  .layer *
+    animation: none !important

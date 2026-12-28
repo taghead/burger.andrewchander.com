@@ -122,3 +122,28 @@ describe('PlaylistService', () => {
     }
   });
 });
+
+describe('parseClip: local copies of YouTube clips', () => {
+  const UUID2 = '1b0e7a52-3f1e-4c1a-9a43-6d6c0f9b1a2e';
+  it('keeps a valid local copy and ignores a bad one', () => {
+    const ok = parseClip({
+      id: 'a',
+      kind: 'youtube',
+      youtubeId: 'dQw4w9WgXcQ',
+      title: 'T',
+      src: `uploads/${UUID2}.webm`,
+      mime: 'video/webm',
+    });
+    expect(ok).toMatchObject({ kind: 'youtube', src: `uploads/${UUID2}.webm`, mime: 'video/webm' });
+    const bad = parseClip({
+      id: 'a',
+      kind: 'youtube',
+      youtubeId: 'dQw4w9WgXcQ',
+      title: 'T',
+      src: 'https://evil.example/x.webm',
+      mime: 'video/webm',
+    });
+    expect(bad?.kind).toBe('youtube');
+    expect(bad && 'src' in bad ? bad.src : undefined).toBeUndefined();
+  });
+});

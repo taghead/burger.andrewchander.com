@@ -1,0 +1,97 @@
+import { Clip } from '../clips';
+
+export type EffectKind =
+  | 'explode'
+  | 'anime'
+  | 'dance'
+  | 'tensho'
+  | 'magnum'
+  | 'bride'
+  | 'dragon'
+  | 'chapter'
+  | 'creep'
+  | 'commercial';
+
+export const EFFECTS: readonly EffectKind[] = [
+  'explode',
+  'anime',
+  'dance',
+  'tensho',
+  'magnum',
+  'bride',
+  'dragon',
+  'chapter',
+  'creep',
+  'commercial',
+];
+
+/** How often a press of "Consume Another" sets off a burger moment. */
+export const CHANCE = 0.5;
+
+/** Clip words that suggest a moment (checked against title and source details). */
+const KEYWORDS: [RegExp, EffectKind][] = [
+  [/horror|scary|creep|haunt|\bit\b|ghost|zombie|night/i, 'creep'],
+  [/commercial|advert|\bad\b|mcdonald|tv|broadcast/i, 'commercial'],
+  [/danc|song|music|sing|meme|whopper|big mac|squidward/i, 'dance'],
+  [/japan|anime|chan\b|kawaii|umaru|senpai|manga/i, 'anime'],
+  [/sword|katana|ninja|samurai|kill/i, 'bride'],
+  [/kung ?fu|karate|dragon|fight/i, 'dragon'],
+  [/gun|zombie|resident|shoot/i, 'magnum'],
+  [/borgir|deluxe|double|explod|big\b|mega/i, 'explode'],
+  [/krabby|patty|spongebob/i, 'tensho'],
+];
+
+/** The moment that matches a clip's words, if any. */
+export function themedEffect(clip: Clip | null | undefined): EffectKind | null {
+  if (!clip) return null;
+  const text = [clip.title, clip.source?.title, clip.source?.channel, clip.source?.notes]
+    .filter(Boolean)
+    .join(' ');
+  return KEYWORDS.find(([re]) => re.test(text))?.[1] ?? null;
+}
+
+/**
+ * Decides whether a press sets off a moment, and which: usually one that fits
+ * the clip's title or source details, otherwise any (never the same twice in a row).
+ */
+export function pickEffect(
+  clip: Clip | null | undefined,
+  last: EffectKind | null,
+  random: () => number = Math.random,
+): EffectKind | null {
+  if (random() >= CHANCE) return null;
+  const themed = themedEffect(clip);
+  if (themed && themed !== last && random() < 0.65) return themed;
+  const pool = EFFECTS.filter((e) => e !== last);
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? null;
+}
+
+/** The caption shown with each moment (short parody lines, all burger-themed). */
+export const CAPTIONS: Record<EffectKind, string[]> = {
+  explode: ['BURGER DETONATED', 'CRITICAL PATTY MASS', 'EXTRA CHEESE. EXTRA BOOM.'],
+  anime: ['いただきます! (itadakimasu!)', 'Burger-senpai noticed you', 'Episode 12: The Last Bite'],
+  dance: ['BURGER BOOGIE', 'PATTY ON THE DANCE FLOOR', 'BUN, TWO, THREE, FOUR'],
+  tensho: ['GETSUGA… BUNSHO!', 'BANKAI: DOUBLE PATTY', 'CRESCENT SESAME SLASH'],
+  magnum: [
+    'MAGNUM. NO SAVE POINT.',
+    'THE BURGER HAS BEEN DEALT WITH',
+    'ITEM ACQUIRED: CHEESEBURGER',
+  ],
+  bride: [
+    'CHAPTER 2: THE BURGER BRIDE',
+    'SHE HAS A SESAME SWORD',
+    'REVENGE IS A DISH BEST SERVED HOT',
+  ],
+  dragon: ['ENTER THE BURGER', 'BOARDS DON’T HIT BACK. BUNS DO.', 'HWAAAA-PATTY!'],
+  chapter: [
+    'CHAPTER 5: THE BIG KAHUNA BURGER',
+    'CHAPTER 3: A ROYALE WITH CHEESE',
+    'CHAPTER 9: PULP FRIES-TION',
+  ],
+  creep: ['it’s under the bun…', 'the patty is watching', 'something ate the pickles'],
+  commercial: [
+    'WE’LL BE RIGHT BACK AFTER THIS BURGER',
+    'NOW 50% MORE BURGER',
+    'PLEASE STAND BY… GRILLING',
+  ],
+};

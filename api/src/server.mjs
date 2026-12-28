@@ -3,7 +3,10 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { createAuth } from './auth.mjs';
 import { loadConfig } from './config.mjs';
-import { createPool, migrate, seed, toClip } from './db.mjs';
+import { PUBLIC_WHERE, createPool, migrate, seed, toClip, toImport } from './db.mjs';
+import { titleFromFile } from './sidecars.mjs';
+import { INCOMING } from './upload.mjs';
+import { CHANNEL } from './worker.mjs';
 import { receiveUpload } from './upload.mjs';
 import { HttpError, bool, isUuid, parseYouTubeId, sourceFields, title } from './validate.mjs';
 
@@ -60,6 +63,9 @@ const SELECT = 'SELECT * FROM videos';
 const EDITABLE = ['title', 'visible', 'source_platform', 'source_url', 'source_title', 'source_channel', 'source_published', 'source_notes'];
 
 export function createApp({ config, pool, auth, fetchImpl = fetch }) {
+  /** Wakes the worker straight away (it also polls, so a lost notification only delays). */
+  const notify = () => pool.query(`SELECT pg_notify('${CHANNEL}', 'job')`).catch(() => {});
+
   async function route(req, res) {
     const url = new URL(req.url, 'http://api.internal');
     const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -71,7 +77,7 @@ export function createApp({ config, pool, auth, fetchImpl = fetch }) {
       return send(res, 200, { ok: true });
     }
     if (path === '/api/videos' && method === 'GET') {
-      const { rows } = await pool.query(`${SELECT} WHERE visible ORDER BY created_at, id`);
+      const { rows } = await pool.query(`${SELECT} WHERE ${PUBLIC_WHERE} ORDER BY created_at, id`);
       return send(res, 200, { videos: rows.map((r) => toClip(r)) }, { cache: 'no-cache' });
     }
     if (path.startsWith('/api/')) throw new HttpError(path === '/api/videos' ? 405 : 404, 'not found');
@@ -110,12 +116,14 @@ export function createApp({ config, pool, auth, fetchImpl = fetch }) {
       if (!name) throw new HttpError(400, "couldn't fetch the title from YouTube; please type one");
       try {
         const { rows } = await pool.query(
-          `INSERT INTO videos (kind, youtube_id, title, visible, source_platform, source_url, source_title,
+          `INSERT INTO videos (kind, youtube_id, title, visible, status, source_platform, source_url, source_title,
              source_channel, source_published, source_notes, created_by)
-           VALUES ('youtube', $1, $2, $3, 'youtube', $4, $5, $6, $7, $8, $9) RETURNING *`,
-          [id, name, bool(body.visible, true), src.source_url ?? `https://www.youtube.com/watch?v=${id}`,
+           VALUES ('youtube', $1, $2, $3, $4, 'youtube', $5, $6, $7, $8, $9, $10) RETURNING *`,
+          [id, name, bool(body.visible, true), config.youtubeDownload ? 'pending' : 'skipped',
+            src.source_url ?? `https://www.youtube.com/watch?v=${id}`,
             src.source_title, src.source_channel, src.source_published, src.source_notes, admin.email],
         );
+        await notify();
         return send(res, 201, { video: toClip(rows[0], { admin: true }) });
       } catch (err) {
         if (err.code === '23505') throw new HttpError(409, 'that YouTube video is already in the list');
@@ -125,21 +133,38 @@ export function createApp({ config, pool, auth, fetchImpl = fetch }) {
 
     if (path === '/login/api/uploads' && method === 'POST') {
       const { fields, file } = await receiveUpload(req, { mediaDir: config.mediaDir, maxBytes: config.maxUploadBytes });
+      const saved = join(config.mediaDir, INCOMING, file.name);
       try {
-        const name = title(fields.title);
-        const src = sourceFields(fields);
+        if (file.type === 'video') {
+          // Converted to WebM by the worker; shown on the site once it's ready.
+          const name = title(fields.title, false) ?? titleFromFile(file.originalName ?? 'Untitled clip');
+          const src = sourceFields(fields);
+          const { rows } = await pool.query(
+            `INSERT INTO videos (kind, status, incoming_file, size_bytes, title, visible, source_platform, source_url,
+               source_title, source_channel, source_published, source_notes, created_by)
+             VALUES ('upload', 'pending', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+            [file.name, file.size, name, bool(fields.visible, true), src.source_platform, src.source_url,
+              src.source_title, src.source_channel, src.source_published, src.source_notes, admin.email],
+          );
+          await notify();
+          return send(res, 201, { video: toClip(rows[0], { admin: true }) });
+        }
+        // A ZIP of videos (with optional sidecars) or a sidecar JSON on its own: unpacked by the worker.
         const { rows } = await pool.query(
-          `INSERT INTO videos (kind, file_name, mime, size_bytes, title, visible, source_platform, source_url,
-             source_title, source_channel, source_published, source_notes, created_by)
-           VALUES ('upload', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
-          [file.name, file.mime, file.size, name, bool(fields.visible, true), src.source_platform, src.source_url,
-            src.source_title, src.source_channel, src.source_published, src.source_notes, admin.email],
+          `INSERT INTO imports (file_name, original_name, visible, created_by) VALUES ($1, $2, $3, $4) RETURNING *`,
+          [file.name, file.originalName, bool(fields.visible, true), admin.email],
         );
-        return send(res, 201, { video: toClip(rows[0], { admin: true }) });
+        await notify();
+        return send(res, 202, { import: toImport(rows[0]) });
       } catch (err) {
-        await rm(join(config.mediaDir, file.name), { force: true });
+        await rm(saved, { force: true });
         throw err;
       }
+    }
+
+    if (path === '/login/api/imports' && method === 'GET') {
+      const { rows } = await pool.query('SELECT * FROM imports ORDER BY created_at DESC LIMIT 20');
+      return send(res, 200, { imports: rows.map(toImport) });
     }
 
     const m = path.match(/^\/login\/api\/videos\/([^/]+)$/);
@@ -147,6 +172,17 @@ export function createApp({ config, pool, auth, fetchImpl = fetch }) {
       if (!isUuid(m[1])) throw new HttpError(404, 'no such video');
       if (method === 'PATCH') {
         const body = await readJson(req);
+        if (body.retry === true) {
+          // Try a failed conversion / download again.
+          const { rows } = await pool.query(
+            `UPDATE videos SET status = 'pending', attempts = 0, status_message = NULL, updated_at = now() - interval '1 day'
+             WHERE id = $1 AND status IN ('failed', 'skipped') RETURNING *`,
+            [m[1]],
+          );
+          if (!rows[0]) throw new HttpError(409, 'only a failed clip can be retried');
+          await notify();
+          return send(res, 200, { video: toClip(rows[0], { admin: true }) });
+        }
         const updates = {};
         if ('title' in body) updates.title = title(body.title);
         if ('visible' in body) updates.visible = bool(body.visible, true);
@@ -160,9 +196,10 @@ export function createApp({ config, pool, auth, fetchImpl = fetch }) {
         return send(res, 200, { video: toClip(rows[0], { admin: true }) });
       }
       if (method === 'DELETE') {
-        const { rows } = await pool.query('DELETE FROM videos WHERE id = $1 RETURNING file_name', [m[1]]);
+        const { rows } = await pool.query('DELETE FROM videos WHERE id = $1 RETURNING file_name, incoming_file', [m[1]]);
         if (!rows[0]) throw new HttpError(404, 'no such video');
         if (rows[0].file_name) await rm(join(config.mediaDir, rows[0].file_name), { force: true });
+        if (rows[0].incoming_file) await rm(join(config.mediaDir, INCOMING, rows[0].incoming_file), { force: true });
         res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
         return;
       }
@@ -186,10 +223,13 @@ export function createApp({ config, pool, auth, fetchImpl = fetch }) {
 
 /** Removes half-written uploads left behind if the API stopped mid-upload. */
 export async function cleanPartialUploads(mediaDir) {
-  const names = await readdir(mediaDir).catch(() => []);
-  const partial = names.filter((n) => n.startsWith('.upload-'));
-  await Promise.all(partial.map((n) => rm(join(mediaDir, n), { force: true })));
-  return partial.length;
+  let removed = 0;
+  for (const dir of [mediaDir, join(mediaDir, INCOMING)]) {
+    const partial = (await readdir(dir).catch(() => [])).filter((n) => n.startsWith('.upload-'));
+    await Promise.all(partial.map((n) => rm(join(dir, n), { force: true })));
+    removed += partial.length;
+  }
+  return removed;
 }
 
 async function main() {

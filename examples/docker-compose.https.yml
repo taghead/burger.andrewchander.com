@@ -1,29 +1,29 @@
 # Public HTTPS for the full stack: Caddy gets and renews a Let's Encrypt
-# certificate and is the only thing exposed to the internet.
+# certificate and is the only thing exposed to the internet (ports 80 and 443).
 #
 #   1. Point your domain's DNS (A/AAAA record) at this server.
 #   2. In .env:  DOMAIN=burger.example.com
 #                SITE_URL=https://burger.example.com   (links in password-reset emails)
 #                SMTP_HOST=… etc. so reset emails reach real inboxes (see .env.example)
-#   3. docker compose -f docker-compose.yml -f examples/docker-compose.https.yml up -d
-#   4. ./setup.sh   (creates your admin; it uses the same files when COMPOSE_FILE is set:
-#      export COMPOSE_FILE=docker-compose.yml:examples/docker-compose.https.yml)
+#   3. export COMPOSE_FILE=docker-compose.yml:examples/docker-compose.https.yml
+#      docker compose up -d
+#      docker compose run --rm setup --email you@example.com
 #
-# Ports 80 and 443 must be reachable from the internet for the certificate.
 # Optional: protect https://DOMAIN/login* with Cloudflare Zero Trust (Access).
 
 services:
   caddy:
+    container_name: burger-caddy
     image: caddy:2-alpine
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to burger:8080
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to web:8080
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp" # HTTP/3
     volumes:
-      - caddy-data:/data
-      - caddy-config:/config
+      - ${DATA_DIR:-./data/burger}/caddy/data:/data
+      - ${DATA_DIR:-./data/burger}/caddy/config:/config
     networks:
       edge:
         ipv4_address: 172.30.0.2
@@ -31,28 +31,17 @@ services:
     cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
     depends_on:
-      burger: { condition: service_healthy }
+      web: { condition: service_healthy }
 
-  burger:
-    # Only Caddy can reach the site now.
-    ports: !reset []
+  web:
     environment:
       # Only Caddy's fixed address may set X-Forwarded-For, so rate limits and
       # logs see each visitor's real IP and nobody else can spoof it.
       TRUSTED_PROXIES: 172.30.0.2
     networks: [default, edge]
 
-  mailpit:
-    # Not needed (and not exposed) once real SMTP is configured; kept for the
-    # default SMTP target. Remove its port so it isn't reachable at all.
-    ports: !reset []
-
 networks:
   edge:
     ipam:
       config:
         - subnet: 172.30.0.0/24
-
-volumes:
-  caddy-data:
-  caddy-config:

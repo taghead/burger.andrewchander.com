@@ -1,0 +1,4 @@
+# yt-dlp for the media worker (YouTube downloads). "default" adds the bundled
+# YouTube solver scripts (yt-dlp-ejs), so nothing is fetched at run time.
+# Keep it current: YouTube changes often. Dependabot watches this file.
+yt-dlp[default]==2026.12.12

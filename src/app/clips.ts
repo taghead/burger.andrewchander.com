@@ -17,6 +17,9 @@ export interface YouTubeClip {
   youtubeId: string;
   title: string;
   source: ClipSource | null;
+  /** A copy downloaded to this server (played instead of the embed). */
+  src?: string;
+  mime?: string;
 }
 
 export interface UploadClip {
@@ -83,21 +86,19 @@ export function parseClip(raw: unknown): Clip | null {
   const title = str(r['title'], 200);
   if (!id || !title) return null;
   const source = parseSource(r['source']);
+  const src = typeof r['src'] === 'string' && MEDIA.test(r['src']) ? r['src'] : null;
+  const mime = MIMES.has(String(r['mime'])) ? String(r['mime']) : null;
   if (
     r['kind'] === 'youtube' &&
     typeof r['youtubeId'] === 'string' &&
     VIDEO_ID_PATTERN.test(r['youtubeId'])
   ) {
-    return { id, kind: 'youtube', youtubeId: r['youtubeId'], title, source };
+    const clip: YouTubeClip = { id, kind: 'youtube', youtubeId: r['youtubeId'], title, source };
+    if (src && mime) Object.assign(clip, { src, mime });
+    return clip;
   }
-  if (
-    r['kind'] === 'upload' &&
-    typeof r['src'] === 'string' &&
-    MEDIA.test(r['src']) &&
-    MIMES.has(String(r['mime']))
-  ) {
-    return { id, kind: 'upload', src: r['src'], mime: String(r['mime']), title, source };
-  }
+  if (r['kind'] === 'upload' && src && mime)
+    return { id, kind: 'upload', src, mime, title, source };
   return null;
 }
 

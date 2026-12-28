@@ -1,9 +1,27 @@
 :host
   display: flex
   flex-direction: column
-  gap: 1.5rem
-  width: min(960px, 100%)
+  align-items: center
+  gap: 1.25rem
+  width: min(1080px, 100%)
   text-align: left
+
+:host > header.bar
+  width: 100%
+  padding: 0.75rem 1rem
+  border-radius: 10px
+  background: var(--burger-surface)
+  backdrop-filter: blur(3px)
+  h1
+    font-family: var(--burger-heading-font)
+    color: var(--burger-text-accent)
+
+h3
+  margin: 0 0 0.75rem
+  font: 500 1.15rem/1.2 'Segoe UI', Roboto, sans-serif
+
+h3
+  margin: 1.5rem 0 0.5rem
 
 .bar
   display: flex
@@ -17,15 +35,6 @@
 .who
   margin: 0.25rem 0 0
   opacity: 0.8
-
-.card
-  padding: 1.5rem
-  border-radius: 16px
-  background: var(--mat-sys-surface-container, #2b2b2b)
-  color: var(--mat-sys-on-surface, #fff)
-  h2
-    margin: 0 0 1rem
-    font-size: 1.25rem
 
 form
   display: flex
@@ -81,7 +90,7 @@ mat-form-field
     justify-content: space-between
     gap: 0.5rem 1rem
     padding: 0.75rem 0
-    border-top: 1px solid var(--mat-sys-outline-variant, #444)
+    border-top: 1px solid rgba(0, 0, 0, 0.12)
     &.hidden .title
       opacity: 0.6
   .info
@@ -105,3 +114,58 @@ mat-form-field
     color: var(--mat-sys-error, #ffb4ab)
   .edit
     flex: 1 1 100%
+
+.status
+  display: inline-block
+  margin-top: 0.3rem
+  padding: 0.1rem 0.5rem
+  border-radius: 999px
+  background: #e7ece2
+  color: #2f4a17
+  font-size: 0.8rem
+  &.busy
+    background: #fff3cd
+    color: #6b4f00
+  &.failed
+    background: #fde2e1
+    color: #8a1c14
+  .why
+    font-weight: normal
+
+.imports
+  list-style: none
+  margin: 0
+  padding: 0
+  > li
+    display: flex
+    flex-wrap: wrap
+    align-items: baseline
+    gap: 0.25rem 0.75rem
+    padding: 0.5rem 0
+    border-top: 1px solid rgba(0, 0, 0, 0.12)
+  details
+    flex-basis: 100%
+    font-size: 0.85rem
+    ul
+      margin: 0.25rem 0 0
+      padding-left: 1.25rem
+
+.example
+  margin-top: 1.25rem
+  pre
+    overflow: auto
+    max-height: 320px
+    padding: 0.75rem
+    border-radius: 8px
+    background: #1e2a14
+    color: #e6f5d0
+    font-size: 0.8rem
+
+.sidecar
+  padding: 0.5rem 0.75rem
+  border: 1px dashed rgba(0, 0, 0, 0.3)
+  border-radius: 8px
+
+.count
+  margin: 0
+  opacity: 0.75

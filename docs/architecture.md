@@ -13,6 +13,7 @@ Browser ──HTTPS──► reverse proxy (TLS) ──► burger: nginx :8080 (
    │                                         ├─ /api/videos        ─┐
    │                                         ├─ /uploads/<uuid>.*   │ full stack only
    │                                         ├─ /login/api/…       ─┼─► api (Node, uid 1000) ──► db (PostgreSQL)
+   │                                         │                       │   worker (ffmpeg, yt-dlp) ─► db, media/
    │                                         ├─ /login/auth/v1/…   ─┴─► auth (GoTrue) ─────────► db, mailpit
    │                                         └─ /healthz           liveness check
    └──► www.youtube-nocookie.com  (YouTube clips, sandboxed iframe)
@@ -38,6 +39,10 @@ locations; switched-off services answer 404.
 | `app.routes.ts` | `/` the player, `/login` the admin area (lazy-loaded), anything else the player. |
 | `clips.ts` | `PlaylistService`: starts with the built-in list and switches to `api/videos` when the API answers. Every clip from the server is re-validated (`parseClip`): only `uploads/<uuid>.<ext>` paths, video types, http(s) source links. |
 | `body/` | The player. Each clip gets brand-new player elements (keyed `@for`), so clips never add entries to the browser's Back history; the button stays outside that block so it keeps keyboard focus. Handles an empty or one-clip playlist. |
+| `shuffle-bag.ts` | The "karmatic" shuffle: every clip once per round, recent clips kept away from the start of the next round, remembered in localStorage. |
+| `effects/` | Burger moments (`pick.ts` chooses one from the clip's words; `effects.ts` plays it) and `sound.service.ts` (synthesised ambience and effect sounds). |
+| `visualizer/` | The background visualiser (canvas, audio-reactive for local clips) and the start-up intro. |
+| `blades/` | Xbox 360-style blades: an ARIA tab list; 3-second hover or click opens a blade. |
 | `body/archived-player.ts` | Uploaded clips. Source YouTube → a YouTube-style frame (own controls, red progress, `k`/`f`/`m`/arrow keys, "Archived copy" note and original link); other sources → the browser's controls. |
 | `videos.json` / `videos.ts` | The clip list. IDs are validated against YouTube's 11-character format, and embeds are locked to youtube-nocookie.com. `nextIndex()` never repeats the current clip. |
 | `header/` | Title (a link home) and menu button. No sign-in button. |
@@ -60,6 +65,16 @@ Angular 22 with standalone components, signals, zoneless change detection and On
 - Reset emails link to `/login/auth/v1/verify`, which redirects to `/login?code=…`.
   supabase-js exchanges the code, fires `PASSWORD_RECOVERY`, and the page shows "Choose a new
   password". Cancelling signs that recovery session out.
+
+## The worker and init (`api/src/worker.mjs`, `api/src/init.mjs`)
+
+- **init** runs once as root (no network) before everything: creates `DATA_DIR`'s folders with
+  their owners, generates the secrets, and writes PostgreSQL's first-start script.
+- **worker** uses the `videos.status` column as its queue (`FOR UPDATE SKIP LOCKED`, so several
+  can run): ZIP/sidecar imports first, then conversions (`media.mjs`: ffprobe, then copy or
+  VP9/Opus), then YouTube downloads (`youtube-dl.mjs`). Temporary failures retry with a growing
+  pause; permanent ones (a removed video, a broken file) stop with a message. The API wakes it
+  with `NOTIFY`; it also polls.
 
 ## The API (`api/`)
 

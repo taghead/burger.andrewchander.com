@@ -144,23 +144,44 @@ function check(name, errors) {
   check('API, uploads and local auth locations', errors);
 }
 
-// ---- Compose: secrets stay where they belong ----
+// ---- Compose: self-contained, private by default, secrets where they belong ----
 {
   const compose = await read('docker-compose.yml');
   const service = (name) => compose.match(new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|\\n[a-z]|$)`))?.[1] ?? '';
   const errors = [];
-  const apiSvc = service('api');
-  if (!apiSvc) errors.push('no api service');
-  if (/- secrets:/.test(apiSvc)) errors.push('the api service must not mount the secrets volume (it holds the JWT key)');
-  if (/JWT_SECRET/.test(apiSvc)) errors.push('the api service must not get the JWT secret');
+  const names = ['web', 'api', 'worker', 'auth', 'db', 'init', 'setup', 'mail'];
+  for (const name of names) {
+    const body = service(name);
+    if (!body) errors.push(`no ${name} service`);
+    else if (!new RegExp(`container_name: burger-${name}\\n`).test(body)) errors.push(`${name} should be named burger-${name}`);
+    // Only image references and data folders: the file must work on its own.
+    for (const m of body.matchAll(/^\s+- (\.\/[^:\s]+|\.\.\/[^:\s]+):/gm)) errors.push(`${name} mounts ${m[1]} from the repo`);
+    for (const m of body.matchAll(/^\s+- ([^$\s"'][^:\s]*):\/(?!tmp)/gm)) errors.push(`${name} uses a volume (${m[1]}); keep data under \${DATA_DIR}`);
+    if (/^\s+build:/m.test(body)) errors.push(`${name} has build: (it belongs in docker-compose.build.yml)`);
+    // Ports stay closed until the user opens them.
+    if (/^\s+ports:/m.test(body)) errors.push(`${name} publishes ports by default`);
+  }
+  for (const name of ['api', 'worker']) {
+    const body = service(name);
+    if (/\/secrets:/.test(body) && !/api-secrets:\/secrets:ro/.test(body)) errors.push(`${name} must mount only api-secrets`);
+    if (/JWT_SECRET/.test(body)) errors.push(`${name} must not get the JWT secret`);
+  }
   if (!/profiles: \["setup"\]/.test(service('setup'))) errors.push('the setup service must stay behind the "setup" profile');
   if (!/GOTRUE_DISABLE_SIGNUP: "true"/.test(service('auth'))) errors.push('sign-ups must stay disabled');
-  for (const [name, body] of [['burger', service('burger')], ['mailpit', service('mailpit')]]) {
-    for (const port of body.matchAll(/- "([^"]+)"/g)) {
-      if (!port[1].startsWith('127.0.0.1:')) errors.push(`${name} publishes ${port[1]} beyond this machine (use 127.0.0.1:…)`);
+  if (!/user: "0:0"/.test(service('init')) || !/network_mode: none/.test(service('init'))) errors.push('init runs as root with no network');
+  check('docker-compose.yml is self-contained, private by default, secrets locked down', errors);
+}
+
+// ---- Shell scripts: Alpine's BusyBox (musl regex) caps repeat counts at 255 ----
+{
+  const errors = [];
+  for (const file of ['docker/entrypoint.sh', 'setup.sh', 'e2e/fake-ytdlp.sh']) {
+    const text = await read(file);
+    for (const m of text.matchAll(/\{(\d+)(?:,(\d*))?\}/g)) {
+      if (Number(m[1]) > 255 || Number(m[2] || 0) > 255) errors.push(`${file}: ${m[0]} (BusyBox grep on Alpine rejects repeats over 255)`);
     }
   }
-  check('docker-compose.yml keeps secrets and ports locked down', errors);
+  check('container shell scripts avoid regex repeats over 255', errors);
 }
 
 // ---- API package ----

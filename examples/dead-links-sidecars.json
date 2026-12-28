@@ -1,0 +1,74 @@
+{
+  "videos": [
+    {
+      "file": "j8H4pm9Q-Rw.mp4",
+      "title": "Archived burger clip 1",
+      "visible": true,
+      "source": {
+        "platform": "youtube",
+        "url": "https://www.youtube.com/watch?v=j8H4pm9Q-Rw",
+        "notes": "No longer available on YouTube; archived copy."
+      }
+    },
+    {
+      "file": "ud-jsyDQBOY.mp4",
+      "title": "Archived burger clip 2",
+      "visible": true,
+      "source": {
+        "platform": "youtube",
+        "url": "https://www.youtube.com/watch?v=ud-jsyDQBOY",
+        "notes": "No longer available on YouTube; archived copy."
+      }
+    },
+    {
+      "file": "KcDVHkdrBlw.mp4",
+      "title": "Archived burger clip 3",
+      "visible": true,
+      "source": {
+        "platform": "youtube",
+        "url": "https://www.youtube.com/watch?v=KcDVHkdrBlw",
+        "notes": "No longer available on YouTube; archived copy."
+      }
+    },
+    {
+      "file": "6f8jqEmDFVo.mp4",
+      "title": "Archived burger clip 4",
+      "visible": true,
+      "source": {
+        "platform": "youtube",
+        "url": "https://www.youtube.com/watch?v=6f8jqEmDFVo",
+        "notes": "No longer available on YouTube; archived copy."
+      }
+    },
+    {
+      "file": "1Ma4K2518NA.mp4",
+      "title": "Archived burger clip 5",
+      "visible": true,
+      "source": {
+        "platform": "youtube",
+        "url": "https://www.youtube.com/watch?v=1Ma4K2518NA",
+        "notes": "No longer available on YouTube; archived copy."
+      }
+    },
+    {
+      "file": "doQljoFtBIs.mp4",
+      "title": "Archived burger clip 6",
+      "visible": true,
+      "source": {
+        "platform": "youtube",
+        "url": "https://www.youtube.com/watch?v=doQljoFtBIs",
+        "notes": "No longer available on YouTube; archived copy."
+      }
+    },
+    {
+      "file": "0y0y-nRqn5Q.mp4",
+      "title": "Archived burger clip 7",
+      "visible": true,
+      "source": {
+        "platform": "youtube",
+        "url": "https://www.youtube.com/watch?v=0y0y-nRqn5Q",
+        "notes": "No longer available on YouTube; archived copy."
+      }
+    }
+  ]
+}

@@ -1,15 +1,28 @@
+<app-visualizer-background />
+<app-boot-intro />
+<app-effects-layer />
 <app-header (menuToggle)="drawer.toggle()" />
 
 <mat-drawer-container [hasBackdrop]="true">
   <mat-drawer #drawer mode="over">
-    <nav aria-label="Secret menu">
-      <h2>Secret Menu</h2>
-      <button mat-stroked-button type="button" (click)="drawer.close()">
-        <app-icon name="home" /> Homepage
+    <nav class="menu-blade" aria-label="Secret menu">
+      <span class="blade-edge" aria-hidden="true"></span>
+      <h2>secret menu</h2>
+      <button class="blade-item" type="button" (click)="drawer.close()">
+        <app-icon name="home" /> homepage
+      </button>
+      <button
+        class="blade-item"
+        type="button"
+        [attr.aria-pressed]="sound.enabled()"
+        (click)="sound.toggle()"
+      >
+        <app-icon [name]="sound.enabled() ? 'volume_up' : 'volume_off'" /> sounds
+        <small>{{ sound.enabled() ? 'on' : 'off' }}</small>
       </button>
       @for (item of comingSoon; track item.label) {
-        <button mat-stroked-button type="button" disabled>
-          <app-icon [name]="item.icon" /> {{ item.label }} <small>(soon)</small>
+        <button class="blade-item" type="button" disabled>
+          <app-icon [name]="item.icon" /> {{ item.label }} <small>soon</small>
         </button>
       }
     </nav>

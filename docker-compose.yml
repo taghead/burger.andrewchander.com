@@ -1,16 +1,38 @@
-# Full self-hosted stack: the site, the video library API, PostgreSQL, the auth
-# server (Supabase's open-source GoTrue) and Mailpit to catch emails.
+# Consume the borgor: the full self-hosted stack.
 #
-#   git clone https://github.com/taghead/burger.andrewchander.com && cd burger.andrewchander.com
-#   ./setup.sh                 # starts everything and creates your admin account
+# This file is all you need (images come from GitHub's container registry):
 #
-#   Site:     http://localhost:8080
-#   Admin:    http://localhost:8080/login   (protect /login* with Cloudflare Zero Trust)
-#   Emails:   http://localhost:8025         (password resets land here)
+#   mkdir burger && cd burger
+#   curl -O https://raw.githubusercontent.com/taghead/burger.andrewchander.com/main/docker-compose.yml
+#   docker compose up -d
 #
-# Accounts use this local stack unless SUPABASE_URL / SUPABASE_ANON_KEY are set in
-# .env, in which case sign-in goes to your Supabase project instead.
-# Just want to try the site? docker-compose.quickstart.yml is a single container.
+# ---- 1. Reach the site ------------------------------------------------------------
+# No ports are published by default, so nothing is reachable until you choose how:
+#   • On this machine only: uncomment the `ports:` lines under `web` (and `mail` for
+#     the email viewer) below, then `docker compose up -d` again. Site: http://localhost:8080
+#   • Through a reverse proxy or Cloudflare Tunnel: put it on this stack's network
+#     and point it at http://burger-web:8080 (no ports needed). Set TRUSTED_PROXIES.
+#   • Public HTTPS with Caddy: see examples/docker-compose.https.yml.
+#   Then set SITE_URL in .env to the address people use (links in emails point there).
+#
+# ---- 2. Create your admin account -------------------------------------------------
+#   docker compose run --rm setup --email you@example.com
+# It asks for a password (hidden, at least 10 characters). Run it again to reset a
+# password; `--list` shows admins, `--remove you@example.com` removes one.
+# Then sign in at <your site>/login. (setup.sh in the repo does steps 1 and 2 for you.)
+#
+# ---- 3. Optional --------------------------------------------------------------------
+#   • Protect /login* with Cloudflare Zero Trust (Access) or another SSO proxy: the
+#     admin page, sign-in server and admin API all live under that one path.
+#   • Settings go in a .env file next to this one (see .env.example in the repo).
+#
+# Data: everything is kept in ${DATA_DIR:-./data/burger}/<part> (db, media, secrets,
+# api-secrets, mail). Back the whole folder up together. It's readable by root only;
+# use sudo to look inside.
+#
+# Sign-in uses the local auth server unless SUPABASE_URL / SUPABASE_ANON_KEY are set,
+# in which case it goes to your Supabase project. Just the site, no admin area?
+# Use docker-compose.quickstart.yml.
 
 name: burger
 
@@ -22,14 +44,16 @@ x-hardening: &hardening
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
 
+x-api-image: &api-image ${BURGER_API_IMAGE:-ghcr.io/taghead/burger.andrewchander.com/api:latest}
+
 services:
   # ---------------- the website (nginx) ----------------
-  burger:
+  web:
     <<: *hardening
+    container_name: burger-web
     image: ${BURGER_IMAGE:-ghcr.io/taghead/burger.andrewchander.com:latest}
-    build: .
-    ports:
-      - "127.0.0.1:${PORT:-8080}:8080"
+    # ports:
+    #   - "127.0.0.1:${PORT:-8080}:8080"   # drop "127.0.0.1:" to allow other machines
     environment:
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
@@ -40,13 +64,15 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
-      - media:/srv/media:ro
+      - ${DATA_DIR:-./data/burger}/media:/srv/media:ro
     user: "101:101"
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=64m
     pids_limit: 100
     mem_limit: 256m
+    depends_on:
+      init: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -57,20 +83,20 @@ services:
   # ---------------- video library API ----------------
   api:
     <<: *hardening
-    image: ${BURGER_API_IMAGE:-ghcr.io/taghead/burger.andrewchander.com/api:latest}
-    build:
-      context: .
-      dockerfile: api/Dockerfile
-    environment:
+    container_name: burger-api
+    image: *api-image
+    environment: &api-env
       DB_HOST: db
       DB_PASSWORD_FILE: /secrets/db_password
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
       LOCAL_AUTH_URL: http://auth:9999
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
+      MAX_IMPORT_MB: ${MAX_IMPORT_MB:-4096}
+      YOUTUBE_DOWNLOAD: ${YOUTUBE_DOWNLOAD:-true}
     volumes:
-      - media:/data/media
-      - api-secrets:/secrets:ro # only its own database password
+      - ${DATA_DIR:-./data/burger}/media:/data/media
+      - ${DATA_DIR:-./data/burger}/api-secrets:/secrets:ro # only its own database password
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m
@@ -85,9 +111,35 @@ services:
       retries: 3
       start_period: 20s
 
+  # ---------------- media worker: converts uploads to WebM, downloads YouTube clips ----------------
+  worker:
+    <<: *hardening
+    container_name: burger-worker
+    image: *api-image
+    command: ["node", "src/worker.mjs"]
+    environment:
+      <<: *api-env
+      WORKER_THREADS: ${WORKER_THREADS:-2}
+      # If YouTube blocks downloads from your server, export cookies.txt from a browser
+      # signed in to YouTube, put it at ${DATA_DIR}/api-secrets/youtube-cookies.txt and set:
+      YTDLP_COOKIES_FILE: ${YTDLP_COOKIES_FILE:-}
+    volumes:
+      - ${DATA_DIR:-./data/burger}/media:/data/media
+      - ${DATA_DIR:-./data/burger}/api-secrets:/secrets:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    pids_limit: 200
+    mem_limit: ${WORKER_MEM_LIMIT:-2g}
+    healthcheck:
+      disable: true # no web server here (the image's check is for the API)
+    depends_on:
+      api: { condition: service_healthy } # the API applies database migrations first
+
   # ---------------- auth server (Supabase GoTrue) ----------------
   auth:
     <<: *hardening
+    container_name: burger-auth
     image: supabase/auth:v2.200.0
     command: ["auth", "-c", "/secrets/auth.env"]
     environment:
@@ -98,7 +150,7 @@ services:
       GOTRUE_URI_ALLOW_LIST: ${SITE_URL:-http://localhost:8080}/**
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_NAMESPACE: auth
-      # Only admins sign in; setup.sh creates them. Nobody can sign up.
+      # Only admins sign in; `docker compose run --rm setup` creates them. Nobody can sign up.
       GOTRUE_DISABLE_SIGNUP: "true"
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
@@ -118,7 +170,7 @@ services:
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
       # Email (password resets). Defaults to Mailpit; set SMTP_* in .env for real mail.
-      GOTRUE_SMTP_HOST: ${SMTP_HOST:-mailpit}
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-mail}
       GOTRUE_SMTP_PORT: ${SMTP_PORT:-1025}
       GOTRUE_SMTP_USER: ${SMTP_USER:-}
       GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
@@ -126,7 +178,7 @@ services:
       GOTRUE_SMTP_SENDER_NAME: Burger
       GOTRUE_LOG_LEVEL: info
     volumes:
-      - secrets:/secrets:ro
+      - ${DATA_DIR:-./data/burger}/secrets:/secrets:ro
     read_only: true
     pids_limit: 100
     mem_limit: 256m
@@ -142,49 +194,55 @@ services:
   # ---------------- PostgreSQL ----------------
   db:
     <<: *hardening
+    container_name: burger-db
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: burger
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /secrets/postgres_password
     volumes:
-      - db-data:/var/lib/postgresql/data
-      - secrets:/secrets:ro
-      - ./docker/local-auth/init-db.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - ${DATA_DIR:-./data/burger}/db:/var/lib/postgresql/data
+      - ${DATA_DIR:-./data/burger}/secrets:/secrets:ro
+      # The first-start script (roles and schemas), written by init.
+      - ${DATA_DIR:-./data/burger}/secrets/initdb:/docker-entrypoint-initdb.d:ro
     # The entrypoint switches to the postgres user; these are the only powers it needs.
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     pids_limit: 200
     mem_limit: 512m
     shm_size: 128m
     depends_on:
-      secrets: { condition: service_completed_successfully }
+      init: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d burger"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  # ---------------- one-shot: random secrets on first start ----------------
-  secrets:
-    image: busybox:1.37
-    command: ["sh", "/init-secrets.sh"]
+  # ---------------- one-shot: folders and random secrets ----------------
+  init:
+    container_name: burger-init
+    image: *api-image
+    command: ["node", "src/init.mjs"]
+    user: "0:0" # creates the data folders and sets their owners
+    environment:
+      DATA_DIR: /data
     volumes:
-      - secrets:/secrets
-      - api-secrets:/api-secrets
-      - ./docker/local-auth/init-secrets.sh:/init-secrets.sh:ro
+      - ${DATA_DIR:-./data/burger}:/data
     cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
     security_opt: ["no-new-privileges:true"]
     network_mode: none
+    read_only: true
     restart: "no"
+    healthcheck:
+      disable: true
 
-  # ---------------- one-off: create or manage admins (used by setup.sh) ----------------
-  # docker compose --profile setup run --rm -T setup --email you@example.com  (password on stdin)
+  # ---------------- one-off: create or manage admins ----------------
+  #   docker compose run --rm setup --email you@example.com
   setup:
+    container_name: burger-setup
     profiles: ["setup"]
-    image: ${BURGER_API_IMAGE:-ghcr.io/taghead/burger.andrewchander.com/api:latest}
-    build:
-      context: .
-      dockerfile: api/Dockerfile
+    image: *api-image
     entrypoint: ["node", "src/setup-admin.mjs"]
     environment:
       DB_HOST: db
@@ -194,31 +252,34 @@ services:
       LOCAL_AUTH_URL: http://auth:9999
       AUTH_JWT_SECRET_FILE: /secrets/jwt_secret # signs a 5-minute admin token for the auth server
     volumes:
-      - secrets:/secrets:ro
+      - ${DATA_DIR:-./data/burger}/secrets:/secrets:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    healthcheck:
+      disable: true
     depends_on:
       db: { condition: service_healthy }
+      auth: { condition: service_healthy }
 
-  # ---------------- Mailpit: catches emails, web UI on localhost:8025 ----------------
-  mailpit:
+  # ---------------- Mailpit: catches emails (password resets) ----------------
+  mail:
     <<: *hardening
+    container_name: burger-mail
     image: axllent/mailpit:v1.35.1
-    ports:
-      - "127.0.0.1:8025:8025"
+    # ports:
+    #   - "127.0.0.1:8025:8025"   # email viewer at http://localhost:8025
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
       MP_MAX_MESSAGES: "500"
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - ${DATA_DIR:-./data/burger}/mail:/data
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=32m
     mem_limit: 128m
-
-volumes:
-  db-data:
-  media:
-  secrets:
-  api-secrets:
+    depends_on:
+      init: { condition: service_completed_successfully }
