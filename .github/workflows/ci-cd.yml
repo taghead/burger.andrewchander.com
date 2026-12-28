@@ -253,6 +253,13 @@ jobs:
           done
           sudo test -s "$DATA_DIR/secrets/jwt_secret"
           test "$(sudo stat -c %a "$DATA_DIR")" = 700
+          # The API and worker (uid 1000) own the media folders in the data folder itself
+          # (not in an anonymous volume inside the init container).
+          test "$(sudo stat -c %u "$DATA_DIR/media")" = 1000
+          test "$(sudo stat -c %u:%a "$DATA_DIR/media/incoming")" = 1000:700
+          if docker compose logs api worker | grep -q "is not writable"; then
+            echo "::error title=Media folder::the API or worker can't write the media folder"; false
+          fi
 
           # Create the admin as the compose file's comments say (password on stdin here).
           password="$(openssl rand -hex 16)"

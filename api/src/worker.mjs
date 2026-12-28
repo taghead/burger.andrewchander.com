@@ -1,10 +1,10 @@
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { loadConfig } from './config.mjs';
 import { createPool, migrate } from './db.mjs';
 import { toWebm } from './media.mjs';
 import { parseSidecars, titleFromFile } from './sidecars.mjs';
-import { INCOMING } from './upload.mjs';
+import { INCOMING, mediaProblem } from './upload.mjs';
 import { downloadYouTube } from './youtube-dl.mjs';
 import { HttpError } from './validate.mjs';
 import { extractZip } from './zip.mjs';
@@ -234,7 +234,11 @@ export function createWorker({ config, pool, log = console.log, download = downl
     } else {
       await pool.query(`UPDATE videos SET status = 'skipped' WHERE kind = 'youtube' AND status = 'pending'`);
     }
-    await mkdir(incoming, { recursive: true });
+    const problem = await mediaProblem(config.mediaDir);
+    if (problem) {
+      log(`worker: ${problem}`);
+      return;
+    }
     const stale = [...(await readdir(incoming)), ...(await readdir(config.mediaDir))].filter(
       (n) => n.startsWith('.upload-') || n.endsWith('.part') || n.startsWith('yt-'),
     );

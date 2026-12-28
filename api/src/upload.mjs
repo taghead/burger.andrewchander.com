@@ -1,11 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
+import { access, constants, mkdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import Busboy from 'busboy';
 import { HttpError, sniffUpload } from './validate.mjs';
 
 export const INCOMING = 'incoming';
+/**
+ * Checks that this process can write uploads: <mediaDir> and <mediaDir>/incoming.
+ * Resolves null when all is well, otherwise a message saying what to fix.
+ */
+export async function mediaProblem(mediaDir) {
+  const dir = join(mediaDir, INCOMING);
+  try {
+    await mkdir(dir, { recursive: true });
+    await access(mediaDir, constants.W_OK);
+    await access(dir, constants.W_OK);
+    return null;
+  } catch (err) {
+    const uid = process.getuid?.() ?? '?';
+    return `${err.path ?? dir} is not writable by uid ${uid} (${err.code ?? err.message}); uploads and conversions will fail. With Docker Compose, run "docker compose up -d" again so the init container fixes the owners.`;
+  }
+}
+
 const JSON_LIMIT = 1024 * 1024;
 const NOT_ACCEPTED = 'that file is not a video, a ZIP of videos or a sidecar .json';
 
@@ -105,9 +122,9 @@ export function receiveUpload(req, { mediaDir, maxBytes }) {
       const name = `${fileInfo.id}.${fileInfo.ext}`;
       try {
         await rename(tmpPath, join(dir, name));
-      } catch {
+      } catch (err) {
         await cleanup();
-        return reject(new HttpError(500, 'could not save the file'));
+        return reject(new HttpError(500, `could not save the file (${err.code ?? 'error'})`));
       }
       resolve({
         fields,
@@ -118,7 +135,7 @@ export function receiveUpload(req, { mediaDir, maxBytes }) {
     req.on('aborted', () => fail(new HttpError(400, 'upload was interrupted')));
     mkdir(dir, { recursive: true }).then(
       () => req.pipe(bb),
-      () => reject(new HttpError(500, 'could not save the file')),
+      (err) => reject(new HttpError(500, `could not save the file: ${dir} is not writable (${err.code ?? 'error'})`)),
     );
   });
 }

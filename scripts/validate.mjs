@@ -184,6 +184,13 @@ function check(name, errors) {
   check('container shell scripts avoid regex repeats over 255', errors);
 }
 
+// ---- API image: no VOLUME (init mounts the data folder's parent; a VOLUME would hide media/) ----
+{
+  const errors = [];
+  if (/^\s*VOLUME\b/m.test(await read('api/Dockerfile'))) errors.push('api/Dockerfile must not declare a VOLUME');
+  check('the API image declares no VOLUME (init must see the real media folder)', errors);
+}
+
 // ---- API package ----
 {
   const pkg = JSON.parse(await read('api/package.json'));

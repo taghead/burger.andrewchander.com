@@ -55,7 +55,8 @@ COPY --chown=root:root src/app/videos.json ./seed/videos.json
 
 # Code is owned by root and read-only to the app user; only /data/media is writable.
 USER 1000:1000
-VOLUME ["/data/media"]
+# No VOLUME here on purpose: the init command mounts the whole data folder at /data, and a
+# VOLUME at /data/media would hide its media/ folder behind an anonymous volume.
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]

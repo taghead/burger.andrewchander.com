@@ -69,6 +69,10 @@ authored as "Claude". The idea, the look and the original code are human-made.
   the `{20,2048}` repeat in the key check (fixed by taghead; validation now flags any repeat
   over 255).
 - A YouTube title typed while the automatic title lookup was running got overwritten.
+- Uploads failed with "Something went wrong" under Docker Compose: the API image declared a
+  `VOLUME` for its media folder, so the `init` container set up `media/` in a throwaway
+  volume instead of the data folder. The image no longer declares one; the API and worker
+  now say at start-up if the media folder isn't writable, and CI checks the owners.
 
 ## 2.4.2 — 2026-12-27 (AI-assisted)
 

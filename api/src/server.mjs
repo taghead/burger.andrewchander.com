@@ -5,9 +5,8 @@ import { createAuth } from './auth.mjs';
 import { loadConfig } from './config.mjs';
 import { PUBLIC_WHERE, createPool, migrate, seed, toClip, toImport } from './db.mjs';
 import { titleFromFile } from './sidecars.mjs';
-import { INCOMING } from './upload.mjs';
 import { CHANNEL } from './worker.mjs';
-import { receiveUpload } from './upload.mjs';
+import { INCOMING, mediaProblem, receiveUpload } from './upload.mjs';
 import { HttpError, bool, isUuid, parseYouTubeId, sourceFields, title } from './validate.mjs';
 
 /** Looks up a YouTube video's title and channel (best effort, never throws). */
@@ -234,7 +233,9 @@ export async function cleanPartialUploads(mediaDir) {
 
 async function main() {
   const config = loadConfig();
-  await mkdir(config.mediaDir, { recursive: true });
+  await mkdir(config.mediaDir, { recursive: true }).catch(() => {});
+  const problem = await mediaProblem(config.mediaDir);
+  if (problem) console.error(`api: ${problem}`);
   const removed = await cleanPartialUploads(config.mediaDir);
   if (removed) console.log(`api: removed ${removed} unfinished upload(s)`);
   const pool = createPool(config.db);
