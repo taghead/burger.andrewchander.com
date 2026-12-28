@@ -3,6 +3,25 @@
 @if (stage === 'play') {
   <!-- Score panel -->
   <section class="panel" aria-label="Burger game score">
+    @if (game.scene(); as here) {
+      <p class="lvl">LV {{ here.n }} · {{ here.name }}</p>
+    }
+    @if (progress(game.xp()); as pr) {
+      <div
+        class="xp"
+        role="progressbar"
+        [attr.aria-label]="'Progress to level ' + pr.next.n"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="(pr.fraction * 100).toFixed(0)"
+      >
+        <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+        <span [style.width.%]="pr.fraction * 100"></span>
+      </div>
+      <p class="next">Next: {{ pr.next.name }} at {{ fmt(pr.next.unlockAt) }}</p>
+    } @else {
+      <p class="next">All levels unlocked 🏆</p>
+    }
     <p class="score"><span class="label">Score</span> {{ fmt(game.score()) }}</p>
     <p class="combo" [class.hot]="game.combo() >= 6">
       <span class="label">Combo</span> {{ game.combo() }}
@@ -34,6 +53,17 @@
     >
       🍔
     </button>
+  }
+
+  @if (game.levelUp(); as up) {
+    @for (x of [up.n]; track x) {
+      <div class="level-up" role="status">
+        <p class="big">LEVEL {{ up.n }}</p>
+        <p class="name">{{ up.name }}</p>
+        <p class="pov">{{ up.pov }}</p>
+        <p class="tag">{{ up.tagline }}</p>
+      </div>
+    }
   }
 
   @if (game.news(); as n) {
@@ -76,6 +106,27 @@
             <button type="button" [disabled]="game.bucks() < cost" (click)="game.buyUpgrade(u.id)">
               Buy · 💰 {{ fmt(cost) }}
             </button>
+          }
+        </li>
+      }
+    </ul>
+
+    <h3>Scenes</h3>
+    <ul class="items">
+      @for (l of levels; track l.id) {
+        <li>
+          <div>
+            <b>{{ l.n }}. {{ l.name }}</b>
+            <span class="effect"
+              >{{ l.pov }} · videos as {{ l.videos }}; a press {{ l.press }}</span
+            >
+          </div>
+          @if (game.scene()?.id === l.id) {
+            <span class="maxed">Here</span>
+          } @else if (game.xp() >= l.unlockAt) {
+            <button type="button" (click)="game.goTo(l.id)">Go</button>
+          } @else {
+            <span class="locked">🔒 {{ fmt(l.unlockAt) }} pts</span>
           }
         </li>
       }

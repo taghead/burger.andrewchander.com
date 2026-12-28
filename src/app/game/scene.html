@@ -1,0 +1,97 @@
+@if (game.scene(); as level) {
+  <div class="scene" [class]="'scene scene-' + level.id" aria-hidden="true">
+    @switch (level.id) {
+      @case ('grill') {
+        <div class="wall"></div>
+        <div class="tickets">
+          @for (t of ['#12 DOUBLE', '#13 CHEESE', '#14 NO PICKLE', '#15 TRIPLE']; track t) {
+            <span>{{ t }}</span>
+          }
+        </div>
+        <div class="grill">
+          @for (p of patties; track p) {
+            @if (patty() === p) {
+              @for (t of [tick()]; track t) {
+                <span class="patty flip"><i class="steam"></i></span>
+              }
+            } @else {
+              <span class="patty"></span>
+            }
+          }
+        </div>
+        @for (t of [tick()]; track t) {
+          <span class="spatula" [class.swing]="t > 0"></span>
+        }
+      }
+      @case ('drive') {
+        <div class="sky"></div>
+        <div class="mountains"></div>
+        @for (t of [tick()]; track t) {
+          <div
+            class="road"
+            [class.lean-left]="t > 0 && turnLeft()"
+            [class.lean-right]="t > 0 && !turnLeft()"
+          >
+            <span class="lines"></span>
+          </div>
+        }
+        <div class="dash"></div>
+        @for (t of [tick()]; track t) {
+          <svg
+            class="wheel"
+            [class.turn-left]="t > 0 && turnLeft()"
+            [class.turn-right]="t > 0 && !turnLeft()"
+            viewBox="0 0 200 200"
+          >
+            <circle cx="100" cy="100" r="86" />
+            <circle cx="100" cy="100" r="22" class="hub" />
+            <path d="M14 100 h64 M122 100 h64 M100 122 v64" />
+          </svg>
+        }
+      }
+      @case ('desk') {
+        <div class="room"></div>
+        <span class="note n1">TODO: sleep</span>
+        <span class="note n2">1 more video</span>
+        <div class="desk">
+          <div class="keyboard">
+            @for (k of keys; track k) {
+              @if (key() === k) {
+                @for (t of [tick()]; track t) {
+                  <span class="key down"></span>
+                }
+              } @else {
+                <span class="key"></span>
+              }
+            }
+          </div>
+          <span class="mouse"></span>
+          <span class="mug">☕</span>
+        </div>
+      }
+      @case ('dungeon') {
+        <div class="bricks"></div>
+        <span class="torch t1">🔥</span>
+        <span class="torch t2">🔥</span>
+        <div class="gate"></div>
+        @for (t of [tick()]; track t) {
+          <span class="monster" [class.hit]="t > 0">🍔</span>
+          @if (t > 0) {
+            <svg class="slash" viewBox="0 0 400 200"><path d="M20 180 Q200 -40 380 120" /></svg>
+          }
+        }
+        <span class="sword"></span>
+      }
+      @case ('cockpit') {
+        <div class="hull"></div>
+        <div class="hex"></div>
+        <p class="readout">SYNC {{ sync() }}% · PATTERN: BURGER</p>
+        @for (t of [tick()]; track t) {
+          <span class="ring" [class.fire]="t > 0"></span>
+          <span class="grip left" [class.push]="t > 0"></span>
+          <span class="grip right" [class.push]="t > 0"></span>
+        }
+      }
+    }
+  </div>
+}

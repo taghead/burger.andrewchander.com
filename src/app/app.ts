@@ -5,6 +5,7 @@ import { Hud, HudLayer } from './hud/hud';
 import { PileUp } from './body/pileup';
 import { Game } from './game/game';
 import { GameLayer } from './game/game-layer';
+import { Scene } from './game/scene';
 import { Sound } from './effects/sound.service';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
@@ -27,6 +28,7 @@ import { VisualizerBackground } from './visualizer/visualizer-background';
     EffectsLayer,
     HudLayer,
     GameLayer,
+    Scene,
   ],
   templateUrl: './app.html',
   styleUrl: './app.sass',

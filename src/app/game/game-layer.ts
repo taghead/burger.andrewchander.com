@@ -10,6 +10,7 @@ import {
 import { Mascot } from '../hud/mascot';
 import { Game } from './game';
 import { SKINS, STORY, UPGRADES, fmt, multiplier } from './rules';
+import { LEVELS, progress } from './levels';
 
 /**
  * The burger game on screen: the score panel, the shop, golden burgers, news
@@ -30,6 +31,8 @@ export class GameLayer {
   protected readonly story = STORY;
   protected readonly fmt = fmt;
   protected readonly multiplier = multiplier;
+  protected readonly levels = LEVELS;
+  protected readonly progress = progress;
 
   protected readonly shopOpen = signal(false);
   protected readonly confirmReset = signal(false);

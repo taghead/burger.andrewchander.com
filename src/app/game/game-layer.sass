@@ -36,6 +36,23 @@
   .power
     color: #ffab91
     font-weight: 700
+  .lvl
+    color: #ffd54f
+    font-weight: 700
+  .next
+    color: #b0bec5
+    font-size: 0.7rem
+.xp
+  height: 6px
+  margin: 3px 0 1px
+  border-radius: 3px
+  background: rgba(255, 255, 255, 0.15)
+  overflow: hidden
+  span
+    display: block
+    height: 100%
+    background: linear-gradient(90deg, #8bc34a, #ffd54f)
+    transition: width 0.3s ease-out
 
 .shop-button
   margin-top: 0.35rem
@@ -76,6 +93,45 @@
 @keyframes appear
   from
     transform: scale(0)
+
+// ---- level up ----
+.level-up
+  position: fixed
+  left: 50%
+  top: 42%
+  z-index: 9002
+  translate: -50% -50%
+  width: max-content
+  max-width: 92vw
+  padding: 1rem 2rem
+  border-radius: 20px
+  background: radial-gradient(circle, rgba(30, 20, 0, 0.92), rgba(0, 0, 0, 0.92))
+  box-shadow: 0 0 0 3px #ffd54f, 0 0 60px rgba(255, 193, 7, 0.6)
+  text-align: center
+  animation: level-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both, level-out 0.5s ease-in 3.1s both
+  p
+    margin: 0
+  .big
+    color: #ffd54f
+    font: 900 clamp(2rem, 6vw, 3.4rem) Impact, 'Arial Black', sans-serif
+    letter-spacing: 0.08em
+  .name
+    color: #fff
+    font: 700 1.4rem var(--burger-heading-font)
+  .pov
+    color: #ffcc80
+    font: italic 500 1rem Roboto, sans-serif
+  .tag
+    margin-top: 0.4rem
+    color: #e0e0e0
+    font: 500 0.9rem Roboto, sans-serif
+@keyframes level-in
+  from
+    opacity: 0
+    transform: scale(0.4)
+@keyframes level-out
+  to
+    opacity: 0
 
 // ---- news toast ----
 .news
@@ -185,6 +241,10 @@
       color: #1b5e20
       font-weight: 700
       font-size: 0.85rem
+    .locked
+      flex: none
+      color: #37474f
+      font-size: 0.8rem
   .how
     margin: 1rem 0 0.5rem
     font-size: 0.85rem
@@ -305,5 +365,5 @@
       min-width: 4.5em
 
 @media (prefers-reduced-motion: reduce)
-  .golden, .news, .frame, .big, .btn
+  .golden, .news, .frame, .big, .btn, .level-up
     animation: none

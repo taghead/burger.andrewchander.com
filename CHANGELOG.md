@@ -55,6 +55,10 @@ authored as "Claude". The idea, the look and the original code are human-made.
   centre. Burger moments are no longer cut short by the next press.
 - Optional `burger-pot` PO-token helper for YouTube downloads, and a clearer message when
   YouTube blocks the server's IP.
+- **Levels and POV scenes:** five levels unlocked by lifetime points (the grill, the drive
+  home, the desk at 3 a.m., the dungeon, the cockpit), each with its own scene, press reaction
+  and video frames (thought clouds, road signs, desktop windows, system windows, hex panels).
+  Level-up banner, XP bar, and a scene picker in the shop.
 - **Pile-up mode:** each press pops the playing clip out into its own window, still playing;
   fast presses pile them on top of each other. Up to six at once (three on a phone).
 - Karmatic extras: moments, captions, commercials, mascot lines and meetings remember what

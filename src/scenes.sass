@@ -1,0 +1,128 @@
+// How the videos dress up in each level's scene (html[data-scene] is set by <app-scene>).
+// Main player: .screen-frame (wrapping .player / app-archived-player / the ad break).
+// Pop-out videos: .pile-window.
+
+// 1. The grill: videos are the cook's thought clouds.
+html[data-scene='grill']
+  .screen-frame, .pile-window
+    position: relative
+  .screen-frame > .player, .screen-frame > app-archived-player, .pile-window
+    border: 6px solid #fff !important
+    border-radius: 44px !important
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.35), 0 12px 30px rgba(0, 0, 0, 0.5) !important
+  .screen-frame::before, .screen-frame::after, .pile-window::before, .pile-window::after
+    content: ''
+    position: absolute
+    border-radius: 50%
+    background: #fff
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4)
+  .screen-frame::before, .pile-window::before
+    left: 12%
+    bottom: -26px
+    width: 24px
+    height: 24px
+  .screen-frame::after, .pile-window::after
+    left: 8%
+    bottom: -46px
+    width: 13px
+    height: 13px
+  .pile-window header
+    background: #fff !important
+    color: #2b1a0a !important
+    .close
+      color: #2b1a0a !important
+
+// 2. The drive home: videos are roadside signs.
+html[data-scene='drive']
+  .screen-frame, .pile-window
+    position: relative
+  .screen-frame > .player, .screen-frame > app-archived-player, .pile-window
+    border: 5px solid #fff !important
+    border-radius: 12px !important
+    outline: 8px solid #0b6b3a
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6) !important
+  .screen-frame::before, .screen-frame::after, .pile-window::before, .pile-window::after
+    content: ''
+    position: absolute
+    top: calc(100% + 8px)
+    width: 10px
+    height: 80px
+    background: linear-gradient(90deg, #6d6d6d, #bdbdbd, #6d6d6d)
+    z-index: -1
+  .screen-frame::before, .pile-window::before
+    left: 22%
+  .screen-frame::after, .pile-window::after
+    right: 22%
+  .pile-window
+    overflow: visible !important
+  .pile-window header
+    background: #0b6b3a !important
+    color: #fff !important
+    font: 700 0.8rem 'Highway Gothic', 'Arial Narrow', Arial, sans-serif !important
+    letter-spacing: 0.04em
+
+// 3. The desk at 3 a.m.: videos are windows on an old desktop.
+html[data-scene='desk']
+  .screen-frame
+    position: relative
+    padding-top: 26px
+    border: 3px outset #d4d0c8
+    background: #d4d0c8
+    box-shadow: 0 0 60px rgba(80, 140, 255, 0.45)
+  .screen-frame::before
+    content: 'burger_player.exe'
+    position: absolute
+    top: 2px
+    left: 2px
+    right: 2px
+    height: 22px
+    padding: 0 6px
+    background: linear-gradient(90deg, #0a246a, #3a6ea5)
+    color: #fff
+    font: 700 0.8rem Tahoma, Verdana, sans-serif
+    line-height: 22px
+    text-align: left
+  .screen-frame > .player, .screen-frame > app-archived-player
+    border-radius: 0 !important
+  .pile-window
+    border: 3px outset #d4d0c8 !important
+    border-radius: 0 !important
+  .pile-window header
+    background: linear-gradient(90deg, #0a246a, #3a6ea5) !important
+    font-family: Tahoma, Verdana, sans-serif !important
+    .close
+      background: #d4d0c8 !important
+      color: #000 !important
+
+// 4. The dungeon: videos are system windows.
+html[data-scene='dungeon']
+  .screen-frame > .player, .screen-frame > app-archived-player, .pile-window
+    border: 2px solid #7fdcff !important
+    border-radius: 6px !important
+    box-shadow: 0 0 24px rgba(80, 200, 255, 0.6), inset 0 0 12px rgba(80, 200, 255, 0.3) !important
+  .screen-frame
+    position: relative
+  .screen-frame::before
+    content: '[ SYSTEM ] A video has appeared.'
+    position: absolute
+    bottom: calc(100% + 6px)
+    left: 0
+    color: #7fdcff
+    font: 600 0.8rem 'Roboto Mono', monospace
+    text-shadow: 0 0 6px #2aa7ff
+  .pile-window header
+    background: rgba(5, 25, 50, 0.95) !important
+    color: #7fdcff !important
+    font-family: 'Roboto Mono', monospace !important
+
+// 5. The cockpit: videos are hex HUD panels.
+html[data-scene='cockpit']
+  .screen-frame > .player, .screen-frame > app-archived-player, .pile-window
+    border: 2px solid #ff8c1a !important
+    border-radius: 0 !important
+    clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px)
+    box-shadow: 0 0 24px rgba(255, 140, 26, 0.5) !important
+  .pile-window header
+    background: #2a1404 !important
+    color: #ff9d3c !important
+    font-family: 'Courier New', monospace !important

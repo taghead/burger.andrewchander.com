@@ -180,6 +180,11 @@ async def main():
         text = await score.inner_text()
         check("spamming scores points and builds a combo",
               "COMBO" in text.upper() and await gm.evaluate("JSON.parse(localStorage.getItem('burger.game.v1')).bucks") >= 12)
+        check("playing: the page becomes a POV scene (level 1: the grill)",
+              await gm.evaluate("document.documentElement.dataset.scene") == "grill"
+              and await gm.locator("app-scene .scene-grill").count() == 1)
+        check("the score panel shows the level and progress to the next one",
+              "LV 1" in text and await score.get_by_role("progressbar").count() == 1)
         await score.get_by_role("button", name=re.compile("Shop")).click()
         shop = gm.get_by_role("dialog", name="Burger Shop")
         try:
@@ -190,6 +195,8 @@ async def main():
         except AssertionError:
             shopped = False
         check("the shop opens, with upgrades and skins", shopped)
+        check("the shop lists the scenes, later ones locked",
+              await shop.get_by_text("The Drive Home").count() == 1 and await shop.get_by_text("🔒").count() >= 3)
         await gm.keyboard.press("Escape")
         await gm.context.close()
 

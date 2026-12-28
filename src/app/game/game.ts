@@ -13,6 +13,8 @@ import {
   pointsFor,
   upgradeCost,
 } from './rules';
+import { LEVELS, Level, SceneId, levelFor } from './levels';
+import { logReference } from '../references';
 
 const KEY = 'burger.game.v1';
 /** While spamming, the clip changes at most this often (YouTube players are heavy). */
@@ -30,6 +32,10 @@ interface Saved {
   skins: SkinId[];
   skin: SkinId;
   presses: number;
+  /** Lifetime points: unlocks levels. */
+  xp: number;
+  /** The scene being played (any unlocked level). */
+  scene: SceneId;
 }
 
 const FRESH: Saved = {
@@ -40,6 +46,8 @@ const FRESH: Saved = {
   skins: ['classic'],
   skin: 'classic',
   presses: 0,
+  xp: 0,
+  scene: 'grill',
 };
 
 function load(): Saved {
@@ -79,6 +87,17 @@ export class Game {
   readonly skins = computed(() => this.saved().skins);
   readonly skin = computed(() => this.saved().skin);
   readonly playing = computed(() => this.stage() === 'play');
+  readonly xp = computed(() => this.saved().xp);
+  /** The highest level unlocked. */
+  readonly level = computed(() => levelFor(this.xp()));
+  /** The scene on screen (only while playing). */
+  readonly scene = computed<Level | null>(() =>
+    this.playing() ? (LEVELS.find((l) => l.id === this.saved().scene) ?? LEVELS[0]!) : null,
+  );
+  /** Bumped on every scoring press, so the scene can react. */
+  readonly pressTick = signal(0);
+  /** A level-up banner, while it shows. */
+  readonly levelUp = signal<Level | null>(null);
 
   /** Presses so far in "click it 3 times". */
   readonly introCount = signal(0);
@@ -166,7 +185,16 @@ export class Game {
     this.combo.set(combo);
     const points = pointsFor(combo, levels.spatula, this.powered('frenzy', now));
     this.score.update((v) => v + points);
-    this.update((s) => ({ ...s, bucks: s.bucks + points, presses: s.presses + 1 }));
+    const before = this.level();
+    this.update((s) => ({
+      ...s,
+      bucks: s.bucks + points,
+      presses: s.presses + 1,
+      xp: s.xp + points,
+    }));
+    this.pressTick.update((n) => n + 1);
+    const after = this.level();
+    if (after.n > before.n) this.reachLevel(after);
     this.pop(`+${points}`);
     if (!this.golden() && Math.random() < goldenChance(levels.magnet)) this.spawnGolden();
 
@@ -184,6 +212,23 @@ export class Game {
     }
     this.score.set(0);
     this.combo.set(0);
+  }
+
+  /** A new level: announce it and go there. */
+  private reachLevel(level: Level): void {
+    this.update((s) => ({ ...s, scene: level.id }));
+    this.levelUp.set(level);
+    setTimeout(() => this.levelUp.update((l) => (l === level ? null : l)), 3600);
+    logReference(`Level ${level.n}: ${level.name}`, level.tagline, level.ref);
+  }
+
+  /** Go to any unlocked level's scene. */
+  goTo(id: SceneId): boolean {
+    const level = LEVELS.find((l) => l.id === id);
+    if (!level || level.unlockAt > this.xp()) return false;
+    this.update((s) => ({ ...s, scene: id }));
+    logReference(`Scene: ${level.name}`, level.pov, level.ref);
+    return true;
   }
 
   private pop(text: string): void {

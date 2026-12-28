@@ -1,0 +1,382 @@
+// The POV scenes, drawn in CSS. All behind the page (z-index -1, over the wallpaper).
+.scene
+  position: fixed
+  inset: 0
+  z-index: -1
+  overflow: hidden
+  pointer-events: none
+
+// ---------- 1. the grill ----------
+.scene-grill
+  background: #3a2a1f
+.wall
+  position: absolute
+  inset: 0 0 34% 0
+  background: linear-gradient(#0000 0 0), repeating-linear-gradient(0deg, #d8d2c4 0 38px, #bdb5a4 38px 40px), #d8d2c4
+  background-image: repeating-linear-gradient(0deg, transparent 0 38px, rgba(0, 0, 0, 0.12) 38px 40px), repeating-linear-gradient(90deg, transparent 0 38px, rgba(0, 0, 0, 0.12) 38px 40px)
+  background-color: #cfc7b5
+  filter: brightness(0.45)
+.tickets
+  position: absolute
+  top: 76px
+  right: 3%
+  display: flex
+  gap: 8px
+  span
+    padding: 10px 6px 16px
+    background: #fffde7
+    color: #333
+    font: 700 0.7rem 'Courier New', monospace
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4)
+    rotate: -2deg
+    filter: brightness(0.8)
+    &:nth-child(even)
+      rotate: 3deg
+.grill
+  position: absolute
+  left: 0
+  right: 0
+  bottom: 0
+  height: 34%
+  display: flex
+  align-items: center
+  justify-content: space-evenly
+  padding: 0 6%
+  perspective: 600px
+  background: repeating-linear-gradient(90deg, #2b2b2b 0 22px, #171717 22px 28px), #222
+  box-shadow: inset 0 18px 30px rgba(0, 0, 0, 0.7)
+  transform-origin: bottom
+.patty
+  position: relative
+  width: clamp(54px, 9vw, 110px)
+  aspect-ratio: 1.6
+  border-radius: 50%
+  background: radial-gradient(ellipse at 40% 35%, #8a5a35, #5b3416 60%, #3a1f0b)
+  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.6), inset 0 -4px 0 rgba(0, 0, 0, 0.3)
+.patty.flip
+  animation: flip 0.5s ease-in-out
+.steam
+  position: absolute
+  left: 30%
+  bottom: 70%
+  width: 40%
+  height: 60px
+  border-radius: 50%
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.5), transparent 70%)
+  animation: steam 0.9s ease-out forwards
+.spatula
+  position: absolute
+  right: 10%
+  bottom: 18%
+  width: 120px
+  height: 22px
+  border-radius: 4px
+  background: linear-gradient(90deg, #555 0 30%, #c0c0c0 30%)
+  rotate: -18deg
+  transform-origin: left center
+  &.swing
+    animation: spatula 0.4s ease-out
+@keyframes flip
+  50%
+    transform: translateY(-60px) rotateX(180deg)
+@keyframes steam
+  to
+    transform: translateY(-40px) scale(1.6)
+    opacity: 0
+@keyframes spatula
+  40%
+    rotate: -48deg
+
+// ---------- 2. the drive home ----------
+.scene-drive
+  background: #05060f
+.sky
+  position: absolute
+  inset: 0
+  background: radial-gradient(circle at 80% 18%, #f5f0d0 0 18px, transparent 20px), linear-gradient(#090b25, #1b1f4a 55%, #2a2350)
+.mountains
+  position: absolute
+  left: 0
+  right: 0
+  bottom: 38%
+  height: 22%
+  background: #0d0f22
+  clip-path: polygon(0 100%, 0 60%, 12% 30%, 22% 55%, 35% 10%, 48% 50%, 60% 25%, 72% 60%, 85% 20%, 100% 55%, 100% 100%)
+.road
+  position: absolute
+  left: -20%
+  right: -20%
+  bottom: 0
+  height: 40%
+  background: linear-gradient(#26262e, #3a3a44)
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%)
+  transform-origin: 50% 0
+  &.lean-left
+    animation: lean-left 0.6s ease-out
+  &.lean-right
+    animation: lean-right 0.6s ease-out
+.lines
+  position: absolute
+  left: 49.5%
+  top: 0
+  bottom: 0
+  width: 1%
+  background: repeating-linear-gradient(#f5e663 0 24px, transparent 24px 60px)
+  animation: rush 0.6s linear infinite
+.dash
+  position: absolute
+  left: 0
+  right: 0
+  bottom: 0
+  height: 14%
+  background: linear-gradient(#141414, #050505)
+  border-top: 3px solid #333
+.wheel
+  position: absolute
+  left: 50%
+  bottom: -70px
+  width: min(300px, 46vw)
+  translate: -50% 0
+  fill: none
+  stroke: #1d1d1d
+  stroke-width: 18
+  filter: drop-shadow(0 0 3px #000)
+  .hub
+    fill: #222
+    stroke: #444
+    stroke-width: 4
+  &.turn-left
+    animation: turn-left 0.6s ease-out
+  &.turn-right
+    animation: turn-right 0.6s ease-out
+@keyframes rush
+  to
+    background-position: 0 60px
+@keyframes lean-left
+  35%
+    transform: skewX(14deg) translateX(-4%)
+@keyframes lean-right
+  35%
+    transform: skewX(-14deg) translateX(4%)
+@keyframes turn-left
+  35%
+    rotate: -45deg
+@keyframes turn-right
+  35%
+    rotate: 45deg
+
+// ---------- 3. the desk at 3 a.m. ----------
+.scene-desk
+  background: #07080d
+.room
+  position: absolute
+  inset: 0
+  background: radial-gradient(ellipse at 50% 40%, rgba(80, 140, 255, 0.28), transparent 60%), linear-gradient(#0b0d16, #050609)
+.note
+  position: absolute
+  padding: 10px 8px
+  background: #fff176
+  color: #333
+  font: 700 0.75rem 'Comic Sans MS', 'Marker Felt', cursive
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5)
+  filter: brightness(0.7)
+  &.n1
+    top: 110px
+    left: 4%
+    rotate: -6deg
+  &.n2
+    top: 150px
+    right: 5%
+    rotate: 5deg
+.desk
+  position: absolute
+  left: 0
+  right: 0
+  bottom: 0
+  height: 24%
+  background: linear-gradient(#3b2a1e, #22170f)
+  box-shadow: 0 -2px 0 #4e3829
+.keyboard
+  position: absolute
+  left: 50%
+  top: 22%
+  display: grid
+  grid-template-columns: repeat(12, 1fr)
+  gap: 4px
+  width: min(560px, 80vw)
+  padding: 8px
+  translate: -50% 0
+  border-radius: 8px
+  background: #1a1a1a
+  transform: perspective(500px) rotateX(35deg)
+.key
+  height: 16px
+  border-radius: 3px
+  background: #3c3c3c
+  box-shadow: 0 3px 0 #111
+  &.down
+    animation: keydown 0.25s ease-out
+.mouse
+  position: absolute
+  right: 12%
+  top: 30%
+  width: 34px
+  height: 52px
+  border-radius: 18px
+  background: #2a2a2a
+.mug
+  position: absolute
+  left: 9%
+  top: 12%
+  font-size: 2.6rem
+@keyframes keydown
+  50%
+    background: #7fb2ff
+    transform: translateY(3px)
+    box-shadow: 0 0 10px #7fb2ff
+
+// ---------- 4. the dungeon ----------
+.scene-dungeon
+  background: #0b0a10
+.bricks
+  position: absolute
+  inset: 0
+  background-color: #1c1a24
+  background-image: linear-gradient(#0b0a10 2px, transparent 2px), linear-gradient(90deg, #0b0a10 2px, transparent 2px)
+  background-size: 80px 40px
+  filter: brightness(0.6)
+.torch
+  position: absolute
+  top: 22%
+  font-size: 2.2rem
+  filter: drop-shadow(0 0 18px #ff9800)
+  animation: torch 1.6s ease-in-out infinite alternate
+  &.t1
+    left: 6%
+  &.t2
+    right: 6%
+.gate
+  position: absolute
+  left: 50%
+  top: 46%
+  width: min(70vw, 900px)
+  aspect-ratio: 1
+  translate: -50% -50%
+  border-radius: 50%
+  background: radial-gradient(circle, rgba(60, 140, 255, 0.35), rgba(20, 40, 140, 0.15) 45%, transparent 65%)
+  animation: gate 4s ease-in-out infinite alternate
+.monster
+  position: absolute
+  left: 50%
+  bottom: 14%
+  font-size: 5rem
+  translate: -50% 0
+  filter: drop-shadow(0 0 14px #ff1744)
+  &.hit
+    animation: hit 0.35s ease-out
+.slash
+  position: absolute
+  left: 50%
+  bottom: 6%
+  width: min(520px, 90vw)
+  translate: -50% 0
+  fill: none
+  stroke: #e1f5fe
+  stroke-width: 8
+  stroke-linecap: round
+  stroke-dasharray: 520
+  filter: drop-shadow(0 0 10px #4fc3f7)
+  animation: slash 0.35s ease-out forwards
+.sword
+  position: absolute
+  right: 6%
+  bottom: -20px
+  width: 22px
+  height: 46%
+  border-radius: 6px 6px 2px 2px
+  background: linear-gradient(90deg, #9e9e9e, #eceff1 45%, #9e9e9e)
+  rotate: 24deg
+  box-shadow: 0 0 12px rgba(79, 195, 247, 0.6)
+@keyframes torch
+  to
+    filter: drop-shadow(0 0 28px #ffb74d)
+@keyframes gate
+  to
+    transform: scale(1.06)
+@keyframes hit
+  30%
+    transform: translateX(14px) rotate(10deg)
+    filter: drop-shadow(0 0 20px #fff) brightness(1.6)
+@keyframes slash
+  from
+    stroke-dashoffset: 520
+  70%
+    opacity: 1
+  to
+    stroke-dashoffset: 0
+    opacity: 0
+
+// ---------- 5. the cockpit ----------
+.scene-cockpit
+  background: #120a05
+.hull
+  position: absolute
+  inset: 0
+  background: radial-gradient(ellipse at 50% 45%, rgba(255, 120, 20, 0.18), transparent 55%), radial-gradient(ellipse at 50% 50%, transparent 45%, #000 85%), #1b1008
+.hex
+  position: absolute
+  inset: 0
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 54 16v31L28 62 2 47V16z M28 50 54 65v31' fill='none' stroke='%23ff8c1a' stroke-width='1.5'/%3E%3C/svg%3E")
+  background-size: 56px 97px
+  opacity: 0.12
+  mask-image: radial-gradient(ellipse at 50% 45%, transparent 40%, #000 75%)
+.readout
+  position: absolute
+  left: 3%
+  bottom: 16%
+  margin: 0
+  color: #ff9d3c
+  font: 700 0.9rem 'Courier New', monospace
+  letter-spacing: 0.1em
+  text-shadow: 0 0 8px #ff6d00
+.ring
+  position: absolute
+  left: 50%
+  top: 46%
+  width: 80px
+  height: 80px
+  translate: -50% -50%
+  border: 3px solid #ff8c1a
+  border-radius: 50%
+  opacity: 0.5
+  &.fire
+    animation: fire 0.5s ease-out
+.grip
+  position: absolute
+  bottom: -30px
+  width: 90px
+  height: 190px
+  border-radius: 40px 40px 10px 10px
+  background: linear-gradient(90deg, #2a2a2a, #4a4a4a 50%, #2a2a2a)
+  box-shadow: inset 0 6px 0 #ff8c1a
+  &.left
+    left: 14%
+    rotate: 12deg
+  &.right
+    right: 14%
+    rotate: -12deg
+  &.push
+    animation: push 0.3s ease-out
+@keyframes fire
+  from
+    opacity: 1
+    width: 20px
+    height: 20px
+    box-shadow: 0 0 30px #ff8c1a
+@keyframes push
+  50%
+    transform: translateY(16px) scale(0.96)
+
+@media (prefers-reduced-motion: reduce)
+  .scene *, .scene
+    animation: none !important

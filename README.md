@@ -58,6 +58,20 @@ kept as historical records.
   Sauce Rush, Jackpot). While spamming, the clip changes at most every ~1.2 s and there are no
   commercial breaks. The button is pinned at the bottom centre so it never moves. Switch the
   game off with *burger game* in the side menu; progress is saved in your browser.
+- **Levels and POV scenes:** lifetime points unlock five levels, each a full-screen POV scene
+  with its own reference, its own way of reacting to a press, and its own way of showing the
+  videos:
+
+  | Level | POV | A press… | Videos appear as… | Nod to |
+  |---|---|---|---|---|
+  | 1. The Grill (0) | fry cook on the lunch rush | flips a patty | the cook's thought clouds | Overcooked, fry-cook cartoons |
+  | 2. The Drive Home (200) | night drive over a mountain pass | turns the wheel, the road swings | roadside signs | Initial D, OutRun |
+  | 3. The Desk at 3 a.m. (800) | one more video before bed | hammers the keyboard | windows on an old desktop | Serial Experiments Lain |
+  | 4. The Dungeon (2,500) | a gate opened under the drive-thru | swings your sword | system windows | Tower Dungeon, Dungeon Odyssey |
+  | 5. The Cockpit (7,000) | you finally got in the burger | fires and syncs | hex HUD panels | Evangelion |
+
+  A level-up banner announces each one; the score panel shows the level and an XP bar, and
+  the shop's *Scenes* list lets you go back to any unlocked level.
 - **Pile-up mode:** every press of *Consume Another* leaves the clip that was playing in its
   own little window somewhere else on screen, still playing, so the burgers pile up. Normal
   presses find free space around the player; press fast enough and they start landing on top

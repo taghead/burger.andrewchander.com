@@ -12,31 +12,33 @@
       <span class="title">{{ clip.title }}</span>
     </p>
 
-    @if (ad(); as a) {
-      <app-commercial-break
-        [ad]="a"
-        [remaining]="remaining()"
-        [upNext]="clip.title"
-        (skip)="skip()"
-      />
-    } @else {
-      <!-- Only the player is keyed by clip, so the button below keeps keyboard focus. -->
-      @for (c of playing; track c.id) {
-        @if (!c.local) {
-          <div class="player">
-            <iframe
-              [src]="c.embed"
-              [title]="c.title"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              referrerpolicy="strict-origin-when-cross-origin"
-              sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
-            ></iframe>
-          </div>
-        } @else {
-          <app-archived-player [clip]="c" />
+    <div class="screen-frame">
+      @if (ad(); as a) {
+        <app-commercial-break
+          [ad]="a"
+          [remaining]="remaining()"
+          [upNext]="clip.title"
+          (skip)="skip()"
+        />
+      } @else {
+        <!-- Only the player is keyed by clip, so the button below keeps keyboard focus. -->
+        @for (c of playing; track c.id) {
+          @if (!c.local) {
+            <div class="player">
+              <iframe
+                [src]="c.embed"
+                [title]="c.title"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                referrerpolicy="strict-origin-when-cross-origin"
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+              ></iframe>
+            </div>
+          } @else {
+            <app-archived-player [clip]="c" />
+          }
         }
       }
-    }
+    </div>
 
     @if (total() > 1) {
       <!-- Pinned at the bottom centre, so it never moves. -->
