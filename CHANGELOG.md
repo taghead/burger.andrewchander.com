@@ -29,6 +29,26 @@ authored as "Claude". The idea, the look and the original code are human-made.
   magnum, a Kill Bill-style wipe, *Enter the Burger*, a Tarantino chapter card, something
   creepy, or a commercial break. Picked to fit the clip's title and source when they can.
   Preview with `/?moment=…`. Reduced motion gets a still caption.
+- **Commercial breaks** between clips: a 5-second fake burger advert from a made-up brand
+  (drawn in SVG, picked to fit the clip coming up) with a countdown, *Up next* and *Skip ad*.
+  Switch them off in the side menu; preview with `/?ad=…`.
+- Anime, manhwa and manga nods, spoiler-free (premise-level only, original art): six new
+  moments (Berserk's slab, Evangelion-style hex warnings, a status window, a regression
+  rewind, Murim plum blossoms, glowing floor messages) and twelve new commercials themed on
+  Berserk, Evangelion, Murim Login, Absolute Regression, Return of the Blossoming Blade,
+  Nano Machine, One-Punch Man, Goblin Slayer, GANTZ, Elden Ring, Starting Over as a Tree and
+  The Saga of Tanya the Evil. New alarm and rewind sounds.
+- Game nods, same rules: Danganronpa-style class trial, Corpse Party-style paper charm and
+  Zelda-style item-get moments; commercials for Halo, Zelda, The Elder Scrolls, Danganronpa,
+  Corpse Party and Portal.
+- **Widgets around the screen:** achievement toasts at burger milestones, Halo-style medals
+  for quick presses, Elder Scrolls-style skill-ups, and an original burger mascot with lines
+  from games, anime and manhwa. *Mascot & pop-ups* in the side menu turns them off.
+- **Mascot meetings:** a cast of six original burger mascots; two of them now and then walk on
+  and chat or fight in a short scripted scene (twelve scenes, from Evangelion vs Halo to a
+  Danganronpa class trial). Preview with `/?encounter=…`.
+- **References in the console:** every moment, commercial, mascot line, meeting and widget
+  logs what it nods to.
 - Sounds, all synthesised in the browser: a very quiet ambient murmur with the odd "alien
   voice", and a sound for each moment. On after the first click; off from the side menu.
 - "Karmatic" shuffle: every clip plays once before any repeats, a new round never starts

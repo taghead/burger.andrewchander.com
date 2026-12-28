@@ -101,6 +101,81 @@ async def main():
             keyboard_ok = False
         check("'Consume another' works from the keyboard", keyboard_ok)
 
+        # Commercial breaks (on by default for visitors)
+        ads = await new_page(b, keep_ads=True)
+        await ads.goto(BASE + "/", wait_until="networkidle")
+        await ads.locator("button.consume").click()
+        brk = ads.locator("app-commercial-break .commercial")
+        await brk.wait_for(state="visible", timeout=5000)
+        check("'Consume Another' plays a fake commercial break first",
+              await ads.locator(".player iframe, .retro video").count() == 0)
+        check("the break says it's not a real company",
+              "Not a real company" in await brk.locator(".fine").inner_text())
+        check("the break counts down and says what's next",
+              "resumes in" in await brk.locator(".countdown").inner_text()
+              and "Up next:" in await brk.locator(".countdown").inner_text())
+        await brk.get_by_role("button", name=re.compile("Skip ad")).click()
+        try:
+            await expect(brk).to_have_count(0, timeout=3000)
+            await expect(ads.locator(".player iframe, .retro video")).to_have_count(1, timeout=5000)
+            skipped = True
+        except AssertionError:
+            skipped = False
+        check("'Skip ad' goes straight to the clip", skipped)
+        await ads.locator("button.consume").click()
+        await brk.wait_for(state="visible", timeout=5000)
+        try:  # 5-second break, then the clip
+            await expect(brk).to_have_count(0, timeout=9000)
+            await expect(ads.locator(".player iframe, .retro video")).to_have_count(1, timeout=5000)
+            ended = True
+        except AssertionError:
+            ended = False
+        check("the break ends by itself after its countdown", ended)
+        await ads.locator("button[aria-label='Open menu']").click()
+        await ads.get_by_role("button", name=re.compile("commercial breaks")).click()
+        await ads.keyboard.press("Escape")
+        await ads.locator("button.consume").click()
+        await ads.wait_for_timeout(400)
+        check("commercial breaks can be switched off in the menu",
+              await brk.count() == 0 and await ads.evaluate("localStorage.getItem('burger.ads')") == "off")
+        await ads.context.close()
+
+        # Widgets around the screen: medals, achievements and the mascot
+        hud = await new_page(b)
+        await hud.goto(BASE + "/", wait_until="networkidle")
+        await hud.evaluate("localStorage.removeItem('burger.count')")
+        await hud.locator("button.consume").click()
+        await hud.locator("button.consume").click()
+        try:
+            await expect(hud.locator(".toast.medal")).to_contain_text("Double Bite", timeout=3000)
+            await expect(hud.locator(".toast.achievement")).to_contain_text("First Bite", timeout=3000)
+            toasts = True
+        except AssertionError:
+            toasts = False
+        check("quick presses earn a medal, and the first burger an achievement", toasts)
+        await hud.get_by_role("button", name="Burger buddy: tap for a line").click()
+        check("the mascot says something when tapped",
+              len((await hud.locator(".buddy .bubble").inner_text()).strip()) > 0)
+        await hud.goto(BASE + "/?encounter=class-trial", wait_until="networkidle")
+        try:
+            await expect(hud.locator(".stage .actor")).to_have_count(2, timeout=4000)
+            await expect(hud.locator(".stage .bubble")).to_contain_text("Who ate the pickles", timeout=4000)
+            met = True
+        except AssertionError:
+            met = False
+        check("two mascots meet and talk", met)
+        await hud.locator("button[aria-label='Open menu']").click()
+        await hud.get_by_role("button", name=re.compile("mascot")).click()
+        await hud.keyboard.press("Escape")
+        try:
+            await expect(hud.locator("app-hud .mascot")).to_have_count(0, timeout=3000)
+            await expect(hud.locator("app-hud .stage")).to_have_count(0, timeout=3000)
+            off = True
+        except AssertionError:
+            off = False
+        check("the mascot and pop-ups can be switched off in the menu", off)
+        await hud.context.close()
+
         # Side menu
         await pg.locator("button[aria-label='Open menu']").click()
         await pg.locator("mat-drawer nav").wait_for(state="visible")
@@ -164,7 +239,7 @@ async def main():
         axe_path = os.path.join(os.path.dirname(__file__), "..", "node_modules", "axe-core", "axe.min.js")
         if os.path.exists(axe_path):
             axe_js = open(axe_path).read()
-            ax = await new_page(b, bypass_csp=True)
+            ax = await new_page(b, keep_ads=True, bypass_csp=True)
             await ax.goto(BASE, wait_until="networkidle")
 
             async def axe(label):
@@ -174,6 +249,11 @@ async def main():
                 check(f"no accessibility violations: {label}", not found, found)
 
             await axe("home page")
+            await ax.locator("button.consume").click()
+            await ax.locator("app-commercial-break .commercial").wait_for(state="visible")
+            await ax.wait_for_timeout(600)  # after the tune-in animation
+            await axe("commercial break")
+            await ax.locator("app-commercial-break .skip").click()
             await ax.locator("button[aria-label='Open menu']").click()
             await ax.wait_for_timeout(700)
             await axe("side menu")

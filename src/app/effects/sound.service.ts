@@ -196,7 +196,17 @@ export class Sound {
 
   /** Short effects for the burger moments. */
   async effect(
-    name: 'boom' | 'whoosh' | 'shing' | 'bang' | 'chime' | 'beat' | 'creep' | 'static',
+    name:
+      | 'boom'
+      | 'whoosh'
+      | 'shing'
+      | 'bang'
+      | 'chime'
+      | 'beat'
+      | 'creep'
+      | 'static'
+      | 'alarm'
+      | 'rewind',
   ): Promise<void> {
     const ctx = await this.context();
     if (!ctx || !this.master) return;
@@ -258,6 +268,45 @@ export class Sound {
           o.start(now + i * 0.09);
           o.stop(now + i * 0.09 + 0.7);
         });
+        break;
+      }
+      case 'alarm': {
+        // A slow two-tone warning klaxon (three rounds).
+        for (let i = 0; i < 6; i++) {
+          const t = now + i * 0.32;
+          const o = ctx.createOscillator();
+          o.type = 'square';
+          o.frequency.value = i % 2 ? 587 : 784;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+          o.connect(g).connect(this.master!);
+          o.start(t);
+          o.stop(t + 0.31);
+        }
+        break;
+      }
+      case 'rewind': {
+        // A tape spinning backwards: a warbling falling whine.
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(1400, now);
+        o.frequency.exponentialRampToValueAtTime(180, now + 1.2);
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 14;
+        const depth = ctx.createGain();
+        depth.gain.value = 60;
+        lfo.connect(depth).connect(o.frequency);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.06, now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+        o.connect(g).connect(this.master!);
+        o.start(now);
+        lfo.start(now);
+        o.stop(now + 1.3);
+        lfo.stop(now + 1.3);
         break;
       }
       case 'beat': {

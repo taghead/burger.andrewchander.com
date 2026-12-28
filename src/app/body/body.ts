@@ -1,7 +1,12 @@
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Clip, PlaylistService, YouTubeClip } from '../clips';
+import { ADS, AdBreaks, Ad, BREAK_SECONDS, pickAd } from '../commercials/ads';
+import { CommercialBreak } from '../commercials/commercial-break';
 import { Effects } from '../effects/effects';
+import { Sound } from '../effects/sound.service';
+import { Hud } from '../hud/hud';
+import { AD_REFS, logReference } from '../references';
 import { ShuffleBag } from '../shuffle-bag';
 import { embedUrl } from '../videos';
 import { ArchivedPlayer, LocalClip } from './archived-player';
@@ -11,7 +16,7 @@ type Playing =
 
 @Component({
   selector: 'app-body',
-  imports: [ArchivedPlayer],
+  imports: [ArchivedPlayer, CommercialBreak],
   templateUrl: './body.html',
   styleUrl: './body.sass',
 })
@@ -19,6 +24,15 @@ export class Body {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly playlist = inject(PlaylistService);
   private readonly effects = inject(Effects);
+  private readonly sound = inject(Sound);
+  private readonly hud = inject(Hud);
+  protected readonly ads = inject(AdBreaks);
+
+  /** The commercial break playing before the next clip, if any. */
+  protected readonly ad = signal<Ad | null>(null);
+  protected readonly remaining = signal(0);
+  private lastAd: string | null = null;
+  private tick: ReturnType<typeof setInterval> | null = null;
 
   protected readonly clips = this.playlist.clips;
   protected readonly total = computed(() => this.clips().length);
@@ -64,9 +78,63 @@ export class Body {
     return [{ ...clip, local: false, embed }];
   });
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopTick());
+    // Preview an ad: add ?ad=big-dill (or mega-stack, midnight…) to the address.
+    const wanted = new URLSearchParams(location.search).get('ad');
+    const preview = ADS.find((a) => a.id === wanted);
+    if (preview) {
+      this.ad.set(preview);
+      this.remaining.set(BREAK_SECONDS);
+    }
+  }
+
   protected consumeAnother(): void {
+    // Pressed again during a break: no second ad, straight on to another clip.
+    const inBreak = this.ad() !== null;
+    this.hud.consumed();
     this.index.set(this.pick(this.clips()));
-    // Sometimes, a burger moment that fits the clip coming up.
-    this.effects.maybe(this.clips()[this.index()]);
+    const next = this.clips()[this.index()];
+    if (this.ads.enabled() && !inBreak) {
+      this.startBreak(next);
+    } else {
+      this.endBreak();
+      // Sometimes, a burger moment that fits the clip coming up.
+      this.effects.maybe(next);
+    }
+  }
+
+  /** A fake commercial (fitting the clip coming up) plays in the player's place. */
+  private startBreak(next: Clip | undefined): void {
+    const ad = pickAd(next, this.lastAd);
+    this.lastAd = ad.id;
+    this.ad.set(ad);
+    this.remaining.set(BREAK_SECONDS);
+    logReference('Commercial break', `${ad.brand}: ${ad.headline}`, AD_REFS[ad.id]);
+    void this.sound.effect('chime');
+    this.stopTick();
+    this.tick = setInterval(() => {
+      const left = this.remaining() - 1;
+      if (left <= 0) this.endBreak(true);
+      else this.remaining.set(left);
+    }, 1000);
+  }
+
+  /** Back to the burger; a moment may go off as the clip starts. */
+  protected endBreak(moment = false): void {
+    if (!this.ad()) return;
+    this.stopTick();
+    this.ad.set(null);
+    this.remaining.set(0);
+    if (moment) this.effects.maybe(this.clips()[this.index()]);
+  }
+
+  protected skip(): void {
+    this.endBreak(true);
+  }
+
+  private stopTick(): void {
+    if (this.tick) clearInterval(this.tick);
+    this.tick = null;
   }
 }

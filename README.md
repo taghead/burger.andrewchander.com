@@ -29,9 +29,40 @@ kept as historical records.
   exploding burgers, a chibi anime girl walking past with a burger, dancing burgers, a
   crescent "Getsuga… Bunsho!" slash, a horror-game magnum, a Kill Bill-style wipe, *Enter the
   Burger*, a Tarantino chapter card, something creepy under the bun, or a commercial break.
-  They're picked to fit the clip's title and source details when they can. Preview one with
-  `/?moment=bride` (explode, anime, dance, tensho, magnum, bride, dragon, chapter, creep,
-  commercial). With "reduce motion" on, you get a still caption instead.
+  And some anime, manhwa and manga nods: a slab of iron far too big to be called a spatula
+  (Berserk), hex-grid warnings for *Pattern Burger* (Evangelion), a status-window hidden
+  quest, a regression rewind, plum blossoms and sword qi (Murim), glowing floor messages
+  ("try bun, but hole"), a class trial ("No, that's a burger!"), a paper charm torn in two
+  in a dark school hallway, and a burger raised overhead in an item-get. They're picked to
+  fit the clip's title and source details when they can. Preview one with `/?moment=trial`
+  (explode, anime, dance, tensho, magnum, bride, dragon, chapter, creep, commercial, berserk,
+  eva, status, regress, murim, messages, trial, charm, itemget). With "reduce motion" on,
+  you get a still caption instead.
+- **Widgets around the screen:** Xbox-style achievements as your burger count grows,
+  Halo-style medals for quick presses (*Double Bite*, *Triple Bite*, *Overbite*…), Elder
+  Scrolls-style skill-ups ("Grilling increased to 16"), and an original burger mascot in the
+  corner who now and then drops a line from games, anime and manhwa (tap it for another).
+  Now and then two of the cast (a knight, a big-sword burger, a visor burger, a ghost, a
+  hooded mage and the buddy) walk on and chat or fight: Evangelion meets Halo, Goblin Slayer
+  squares up to Berserk, a Danganronpa class trial, the Corpse Party charm, a Murim duel,
+  One-Punch Man in one press… Preview one with `/?encounter=class-trial`; the scripts are in
+  [`src/app/hud/encounters.ts`](src/app/hud/encounters.ts).
+  Switch them off with *mascot & pop-ups* in the side menu.
+- **What's that a reference to?** Open the browser console: every moment, commercial,
+  mascot line, meeting and widget is logged as it appears, with the work it nods to.
+- **Commercial breaks:** between clips, a 5-second fake burger advert plays while the next one
+  loads: made-up brands like *Mega Stack Tower*, *Bun Voyage Air* and *Midnight Drive-Thru*,
+  plus nods to anime, manhwa and manga (*Black Grillmaster Steakhouse*, *Entry Plug Shakes*,
+  *Status Window Snacks*, *Regression Diner*, *Plum Blossom Bun House*, *Nanomachine
+  Seasoning*, *One-Press Grill*, *Goblin-Proof Kitchens*, *Black Sphere Kiosk*, *Grace Grill*,
+  *Thousand-Year Tree Burgers*, *Imperial Field Rations*) and games (*Supersoldier Combo*,
+  *Hero of Buns Supply Co.*, *The Arrow & Knee Tavern*, *Class Trial Café*, *Ever After
+  Charms & Buns*, *Test Chamber Bakery*), usually picked to fit the clip
+  coming up. *Skip ad* any time, or switch them off in the side menu. Preview one with
+  `/?ad=entry-plug`; the ids are in [`src/app/commercials/ads.ts`](src/app/commercials/ads.ts).
+- **Spoiler-free:** every reference stays at premise level (the look, the setting, the
+  running joke from the first chapters). No plot twists, deaths or endings, and all the art
+  is original: no characters, logos or panels from the works themselves.
 - **Sounds:** a very quiet ambient murmur with the odd "alien voice", and a sound for each
   moment, all synthesised in the browser. They start after your first click; switch them off
   in the side menu.

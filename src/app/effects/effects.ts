@@ -11,6 +11,7 @@ import { Clip } from '../clips';
 import { drawBurger } from '../visualizer/visualizer-background';
 import { CAPTIONS, EFFECTS, EffectKind, pickEffect } from './pick';
 import { Sound } from './sound.service';
+import { CAPTION_REFS, MOMENT_REFS, logReference } from '../references';
 
 interface Moment {
   id: number;
@@ -30,6 +31,15 @@ const DURATION: Record<EffectKind, number> = {
   chapter: 3000,
   creep: 3800,
   commercial: 2700,
+  berserk: 2800,
+  eva: 3400,
+  status: 3600,
+  regress: 2800,
+  murim: 3400,
+  messages: 3800,
+  trial: 2800,
+  charm: 3800,
+  itemget: 3200,
 };
 
 const SOUND: Record<EffectKind, Parameters<Sound['effect']>[0]> = {
@@ -43,6 +53,15 @@ const SOUND: Record<EffectKind, Parameters<Sound['effect']>[0]> = {
   chapter: 'static',
   creep: 'creep',
   commercial: 'static',
+  berserk: 'bang',
+  eva: 'alarm',
+  status: 'chime',
+  regress: 'rewind',
+  murim: 'shing',
+  messages: 'creep',
+  trial: 'bang',
+  charm: 'creep',
+  itemget: 'chime',
 };
 
 /** Starts the burger moments ("Consume Another" calls maybe()). */
@@ -68,6 +87,7 @@ export class Effects {
     this.last = kind;
     if (this.timer) clearTimeout(this.timer);
     this.current.set({ id: this.nextId++, kind, caption, still });
+    logReference('Burger moment', caption, CAPTION_REFS[caption] ?? MOMENT_REFS[kind]);
     void this.sound.effect(SOUND[kind]);
     this.timer = setTimeout(() => this.current.set(null), still ? 2200 : DURATION[kind]);
   }
@@ -81,13 +101,25 @@ export class Effects {
 @Component({
   selector: 'app-effects-layer',
   templateUrl: './effects.html',
-  styleUrl: './effects.sass',
+  styleUrls: ['./effects.sass', './effects-nods.sass'],
 })
 export class EffectsLayer {
   protected readonly effects = inject(Effects);
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   /** Bullet holes / burgers at random places, chosen per moment. */
   protected readonly spots = signal<{ x: number; y: number; r: number }[]>([]);
+  /** Plum blossom petals for the Murim moment. */
+  protected readonly petals = Array.from({ length: 16 }, (_, i) => ({
+    x: (i * 6.3 + 3) % 100,
+    delay: (i * 0.23) % 1.6,
+    speed: 2.4 + ((i * 0.37) % 1.2),
+  }));
+  /** Glowing messages left on the floor by other diners. */
+  protected readonly floorMessages = [
+    'burger ahead',
+    'try bun, but hole',
+    'be wary of left pickle',
+  ];
 
   constructor() {
     // Preview a moment: add ?moment=bride (or explode, anime, dance…) to the address.
@@ -104,7 +136,7 @@ export class EffectsLayer {
           r: Math.random() * 360,
         })),
       );
-      const shake = m.kind === 'explode' || m.kind === 'magnum' || m.kind === 'dragon';
+      const shake = ['explode', 'magnum', 'dragon', 'berserk'].includes(m.kind);
       if (shake) {
         document.documentElement.classList.remove('burger-shake');
         void document.documentElement.offsetWidth; // restart the animation

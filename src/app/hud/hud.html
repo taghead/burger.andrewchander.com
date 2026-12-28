@@ -1,0 +1,65 @@
+@if (hud.enabled()) {
+  <div class="hud" aria-hidden="true">
+    @for (t of hud.toasts(); track t.id) {
+      @switch (t.kind) {
+        @case ('achievement') {
+          <div class="toast achievement">
+            <span class="badge">🏆</span>
+            <span class="text">
+              <b>{{ t.title }}</b>
+              <span>{{ t.detail }}</span>
+            </span>
+          </div>
+        }
+        @case ('medal') {
+          <div class="toast medal">
+            <span class="emblem">🍔</span>
+            <b>{{ t.title }}</b>
+          </div>
+        }
+        @case ('skill') {
+          <p class="toast skill">{{ t.title }}</p>
+        }
+      }
+    }
+  </div>
+
+  @if (hud.meeting(); as m) {
+    <!-- Two mascots meet: a short chat or fight. -->
+    <div class="stage" [class]="'stage ' + m.phase + ' ' + m.encounter.kind" aria-hidden="true">
+      @for (who of [0, 1]; track who) {
+        <div class="actor" [class.left]="who === 0" [class.right]="who === 1">
+          @if (m.phase === 'talk' && m.encounter.lines[m.line]?.[0] === who) {
+            @for (l of [m.line]; track l) {
+              <p class="bubble">{{ m.encounter.lines[m.line]?.[1] }}</p>
+            }
+          }
+          <app-mascot [kind]="m.encounter.cast[who]!" />
+        </div>
+      }
+      @if (m.phase === 'clash') {
+        <span class="clash">💥</span>
+      }
+      @if (m.phase === 'result') {
+        <p class="result">{{ m.encounter.result }}</p>
+      }
+    </div>
+  }
+
+  <!-- An original burger mascot: tap it for a line. -->
+  <div class="buddy" [class.away]="hud.meeting()?.encounter?.cast?.includes('buddy')">
+    @if (hud.line(); as line) {
+      <p class="bubble" aria-hidden="true">{{ line }}</p>
+    }
+    @for (p of [hud.pokes()]; track p) {
+      <button
+        class="mascot"
+        type="button"
+        aria-label="Burger buddy: tap for a line"
+        (click)="hud.say()"
+      >
+        <app-mascot kind="buddy" />
+      </button>
+    }
+  </div>
+}

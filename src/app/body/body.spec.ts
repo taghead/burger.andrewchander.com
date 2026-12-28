@@ -3,6 +3,10 @@ import { Body } from './body';
 import { VIDEOS } from '../videos';
 
 describe('Body', () => {
+  // These tests are about the player; the commercial breaks have their own below.
+  beforeEach(() => localStorage.setItem('burger.ads', 'off'));
+  afterEach(() => localStorage.removeItem('burger.ads'));
+
   async function render() {
     const fixture = TestBed.createComponent(Body);
     await fixture.whenStable();
@@ -49,5 +53,64 @@ describe('Body', () => {
     expect(match).not.toBeNull();
     expect(Number(match![1])).toBeGreaterThanOrEqual(1);
     expect(Number(match![2])).toBe(VIDEOS.length);
+  });
+
+  describe('commercial breaks', () => {
+    beforeEach(() => localStorage.setItem('burger.ads', 'on'));
+    afterEach(() => vi.useRealTimers());
+
+    it("plays a fake ad in the player's place, then the next clip", async () => {
+      const { fixture, el } = await render();
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const first = el.querySelector('.now-playing .title')?.textContent;
+      el.querySelector<HTMLButtonElement>('button.consume')!.click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-commercial-break .commercial')).not.toBeNull();
+      expect(el.querySelector('iframe')).toBeNull();
+      expect(el.querySelector('.countdown')?.textContent).toContain('resumes in 5');
+      expect(el.querySelector('.countdown .next')?.textContent).toContain('Up next:');
+      expect(el.querySelector('.fine')?.textContent).toContain('Not a real company');
+
+      vi.advanceTimersByTime(2000);
+      await fixture.whenStable();
+      expect(el.querySelector('.countdown')?.textContent).toContain('resumes in 3');
+
+      vi.advanceTimersByTime(3000);
+      await fixture.whenStable();
+      expect(el.querySelector('app-commercial-break')).toBeNull();
+      expect(el.querySelectorAll('iframe').length).toBe(1);
+      expect(el.querySelector('.now-playing .title')?.textContent).not.toBe(first);
+    });
+
+    it('can be skipped, and a second press during a break goes straight on', async () => {
+      const { fixture, el } = await render();
+      const button = el.querySelector<HTMLButtonElement>('button.consume')!;
+      button.click();
+      await fixture.whenStable();
+      el.querySelector<HTMLButtonElement>('.skip')!.click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-commercial-break')).toBeNull();
+      expect(el.querySelector('iframe')).not.toBeNull();
+
+      button.click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-commercial-break')).not.toBeNull();
+      button.click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-commercial-break')).toBeNull();
+      expect(el.querySelector('iframe')).not.toBeNull();
+    });
+
+    it('is labelled for screen readers, and keeps focus on the button', async () => {
+      const { fixture, el } = await render();
+      const button = el.querySelector<HTMLButtonElement>('button.consume')!;
+      button.focus();
+      button.click();
+      await fixture.whenStable();
+      const region = el.querySelector('.commercial')!;
+      expect(region.getAttribute('role')).toBe('region');
+      expect(region.getAttribute('aria-label')).toMatch(/^Commercial break: /);
+      expect(document.activeElement).toBe(button);
+    });
   });
 });

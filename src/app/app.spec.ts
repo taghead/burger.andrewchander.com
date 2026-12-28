@@ -36,12 +36,16 @@ describe('App', () => {
     expect(buttons.map((b) => b.textContent?.trim().split(/\s+/)[0])).toEqual([
       'homepage',
       'sounds',
+      'commercial',
+      'mascot',
       'submit',
       'feedback',
       'color',
     ]);
     expect(buttons[1]?.disabled).toBe(false); // the sound switch
-    expect(buttons.slice(2).every((b) => b.disabled)).toBe(true);
+    expect(buttons[2]?.disabled).toBe(false); // the commercial breaks switch
+    expect(buttons[3]?.disabled).toBe(false); // the mascot & pop-ups switch
+    expect(buttons.slice(4).every((b) => b.disabled)).toBe(true);
   });
 
   it('serves the admin page at /login, and the player for unknown paths', async () => {

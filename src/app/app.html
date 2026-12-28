@@ -1,6 +1,7 @@
 <app-visualizer-background />
 <app-boot-intro />
 <app-effects-layer />
+<app-hud />
 <app-header (menuToggle)="drawer.toggle()" />
 
 <mat-drawer-container [hasBackdrop]="true">
@@ -19,6 +20,24 @@
       >
         <app-icon [name]="sound.enabled() ? 'volume_up' : 'volume_off'" /> sounds
         <small>{{ sound.enabled() ? 'on' : 'off' }}</small>
+      </button>
+      <button
+        class="blade-item"
+        type="button"
+        [attr.aria-pressed]="ads.enabled()"
+        (click)="ads.toggle()"
+      >
+        <app-icon name="tv" /> commercial breaks
+        <small>{{ ads.enabled() ? 'on' : 'off' }}</small>
+      </button>
+      <button
+        class="blade-item"
+        type="button"
+        [attr.aria-pressed]="hud.enabled()"
+        (click)="hud.toggle()"
+      >
+        <app-icon name="mood" /> mascot &amp; pop-ups
+        <small>{{ hud.enabled() ? 'on' : 'off' }}</small>
       </button>
       @for (item of comingSoon; track item.label) {
         <button class="blade-item" type="button" disabled>

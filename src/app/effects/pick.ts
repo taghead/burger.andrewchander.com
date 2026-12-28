@@ -10,7 +10,16 @@ export type EffectKind =
   | 'dragon'
   | 'chapter'
   | 'creep'
-  | 'commercial';
+  | 'commercial'
+  | 'berserk'
+  | 'eva'
+  | 'status'
+  | 'regress'
+  | 'murim'
+  | 'messages'
+  | 'trial'
+  | 'charm'
+  | 'itemget';
 
 export const EFFECTS: readonly EffectKind[] = [
   'explode',
@@ -23,6 +32,15 @@ export const EFFECTS: readonly EffectKind[] = [
   'chapter',
   'creep',
   'commercial',
+  'berserk',
+  'eva',
+  'status',
+  'regress',
+  'murim',
+  'messages',
+  'trial',
+  'charm',
+  'itemget',
 ];
 
 /** How often a press of "Consume Another" sets off a burger moment. */
@@ -30,6 +48,15 @@ export const CHANCE = 0.5;
 
 /** Clip words that suggest a moment (checked against title and source details). */
 const KEYWORDS: [RegExp, EffectKind][] = [
+  [/danganronpa|class trial|despair|mystery|detective|murder/i, 'trial'],
+  [/corpse party|school|haunted|charm|paper doll/i, 'charm'],
+  [/zelda|hyrule|triforce|rupee|treasure|item/i, 'itemget'],
+  [/berserk|black sword|giant sword|dark fantasy/i, 'berserk'],
+  [/evangelion|\beva\b|mecha|robot|giant robot|angel/i, 'eva'],
+  [/level ?up|quest|status|system|game|rpg|dungeon|tower|stream/i, 'status'],
+  [/regress|again|loop|repeat|rewind|time travel|reincarn/i, 'regress'],
+  [/murim|martial|wuxia|cultivat|sect|plum|blossom|nano/i, 'murim'],
+  [/elden|souls|erdtree|bonfire|tarnished/i, 'messages'],
   [/horror|scary|creep|haunt|\bit\b|ghost|zombie|night/i, 'creep'],
   [/commercial|advert|\bad\b|mcdonald|tv|broadcast/i, 'commercial'],
   [/danc|song|music|sing|meme|whopper|big mac|squidward/i, 'dance'],
@@ -69,7 +96,14 @@ export function pickEffect(
 /** The caption shown with each moment (short parody lines, all burger-themed). */
 export const CAPTIONS: Record<EffectKind, string[]> = {
   explode: ['BURGER DETONATED', 'CRITICAL PATTY MASS', 'EXTRA CHEESE. EXTRA BOOM.'],
-  anime: ['いただきます! (itadakimasu!)', 'Burger-senpai noticed you', 'Episode 12: The Last Bite'],
+  anime: [
+    'いただきます! (itadakimasu!)',
+    'Burger-senpai noticed you',
+    'Episode 12: The Last Bite',
+    'BURGER&!',
+    'SO I’M A BURGER, SO WHAT?',
+    'REINCARNATED AS A CHEESEBURGER',
+  ],
   dance: ['BURGER BOOGIE', 'PATTY ON THE DANCE FLOOR', 'BUN, TWO, THREE, FOUR'],
   tensho: ['GETSUGA… BUNSHO!', 'BANKAI: DOUBLE PATTY', 'CRESCENT SESAME SLASH'],
   magnum: [
@@ -94,4 +128,30 @@ export const CAPTIONS: Record<EffectKind, string[]> = {
     'NOW 50% MORE BURGER',
     'PLEASE STAND BY… GRILLING',
   ],
+  // The anime, manhwa and manga nods stay at premise level: no plot spoilers.
+  berserk: [
+    'THAT WAS TOO BIG TO BE CALLED A SPATULA',
+    'THE BLACK GRILLMASTER',
+    'STRUGGLE. THEN EAT.',
+  ],
+  eva: ['WARNING: PATTERN BURGER', 'GET IN THE BURGER.', 'SYNC RATIO: 41.3% (MEDIUM RARE)'],
+  status: [
+    '[QUEST COMPLETE] BURGER CONSUMED',
+    'LEVEL UP! GRILL MASTERY 99',
+    '[SYSTEM] YOU HAVE BEEN CHOSEN… FOR LUNCH',
+  ],
+  regress: [
+    'REGRESSION #1,042: SAME BURGER, NEW YOU',
+    'I’VE EATEN THIS BURGER BEFORE…',
+    'BACK TO THE FIRST BITE',
+  ],
+  murim: ['PLUM BLOSSOM BUN TECHNIQUE', 'HEAVENLY DEMON DRIVE-THRU', 'SEASONED BY NANOMACHINES'],
+  messages: ['BURGER AHEAD, THEREFORE TRY BUN', 'PRAISE THE PATTY', 'TRY BUN, BUT HOLE'],
+  trial: ['NO, THAT’S A BURGER!', 'I’LL SHOOT THAT BUN DOWN!', 'CLASS TRIAL: WHO ATE THE PICKLES?'],
+  charm: [
+    'BURGER EVER AFTER',
+    'TEAR THE BUN. EVERYONE KEEPS A PIECE.',
+    'DID YOU HEAR FOOTSTEPS IN THE KITCHEN?',
+  ],
+  itemget: ['YOU GOT A BURGER!', 'IT’S DANGEROUS TO GO ALONE. TAKE THIS.', 'BURGER CONTAINER +1'],
 };

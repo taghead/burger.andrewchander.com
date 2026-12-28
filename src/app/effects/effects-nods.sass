@@ -1,0 +1,426 @@
+// Burger moments that nod to anime, manhwa, manga and games (premise-level, original art).
+// Split from effects.sass to keep each stylesheet small; same component, same rules.
+
+// ---- berserk: the slab ----
+.fx-berserk
+  --out: 2.4s
+  .vignette
+    position: absolute
+    inset: 0
+    background: radial-gradient(circle, transparent 30%, rgba(60, 0, 0, 0.75) 100%)
+    animation: fade-in-out 2.8s ease both
+  .slab
+    // swung from below the screen, so the blade sweeps right across it
+    position: absolute
+    left: 50%
+    top: 125%
+    height: 150vh
+    width: auto
+    transform-origin: 50% 100%
+    translate: -50% -100%
+    filter: drop-shadow(0 0 18px rgba(0, 0, 0, 0.9))
+    animation: slab 1.5s ease-in-out both
+  .halves
+    position: absolute
+    left: 50%
+    top: 55%
+    font-size: 6rem
+    translate: -50% -50%
+  .half
+    display: inline-block
+    animation-delay: 0.85s
+    animation-duration: 1.4s
+    animation-fill-mode: both
+  .half.left
+    clip-path: inset(0 50% 0 0)
+    animation-name: half-left
+  .half.right
+    clip-path: inset(0 0 0 50%)
+    margin-left: -1em
+    animation-name: half-right
+
+@keyframes slab
+  from
+    rotate: -80deg
+    opacity: 0
+  15%
+    opacity: 1
+  // a beat while it's upright, then the swing
+  40%
+    rotate: -8deg
+  55%
+    rotate: 4deg
+  85%
+    opacity: 1
+  to
+    rotate: 75deg
+    opacity: 0
+@keyframes fade-in-out
+  from, to
+    opacity: 0
+  20%, 80%
+    opacity: 1
+
+// ---- eva: hex warnings ----
+.fx-eva
+  --out: 3s
+  .caption
+    // a stark serif title card
+    padding: 0.6rem 1.4rem
+    background: #000
+    color: #fff
+    font: 700 clamp(1.3rem, 4vw, 2.8rem)/1.1 'Times New Roman', Georgia, serif
+    letter-spacing: 0
+    text-shadow: none
+    transform-origin: center
+  .hexes
+    position: absolute
+    inset: 0
+    // honeycomb of warning hexagons, pulsing slowly (about once a second)
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 54 16v31L28 62 2 47V16z M28 50 54 65v31' fill='none' stroke='%23ff6a00' stroke-width='3'/%3E%3C/svg%3E")
+    background-size: 56px 97px
+    background-color: rgba(255, 60, 0, 0.12)
+    animation: hex-pulse 1.1s ease-in-out 3 alternate both
+  .side
+    position: absolute
+    top: 0
+    bottom: 0
+    width: 44px
+    display: grid
+    place-items: center
+    background: repeating-linear-gradient(45deg, #ff6a00 0 14px, #1a0a00 14px 28px)
+    animation: side-in 0.4s ease-out both
+    span
+      writing-mode: vertical-rl
+      padding: 0.6rem 0.2rem
+      background: #1a0a00
+      color: #ff6a00
+      font: 900 1rem Impact, 'Arial Black', sans-serif
+      letter-spacing: 0.3em
+  .side.left
+    left: 0
+  .side.right
+    right: 0
+
+@keyframes hex-pulse
+  from
+    opacity: 0.25
+  to
+    opacity: 0.85
+@keyframes side-in
+  from
+    opacity: 0
+
+// ---- status window ----
+.fx-status
+  --out: 3s
+  .window
+    position: absolute
+    left: 50%
+    top: 12%
+    width: min(420px, 88vw)
+    padding: 0.8rem 1.1rem
+    translate: -50% 0
+    border: 2px solid #7fdcff
+    border-radius: 6px
+    background: linear-gradient(180deg, rgba(10, 40, 80, 0.92), rgba(5, 20, 45, 0.92))
+    box-shadow: 0 0 24px rgba(80, 200, 255, 0.6), inset 0 0 18px rgba(80, 200, 255, 0.25)
+    color: #e1f5fe
+    font: 500 0.95rem/1.4 'Roboto Mono', ui-monospace, monospace
+    animation: window-in 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both, window-out 0.4s ease-in 3.1s both
+    p
+      margin: 0.15rem 0
+    b
+      color: #fff59d
+    .title
+      text-align: center
+      color: #7fdcff
+      font-weight: 700
+      letter-spacing: 0.2em
+    .dim
+      color: #b3e5fc
+  .caption
+    color: #e1f5fe
+    text-shadow: 0 0 14px #2aa7ff, 3px 3px 0 #000
+
+@keyframes window-in
+  from
+    opacity: 0
+    transform: scaleY(0.05)
+@keyframes window-out
+  to
+    opacity: 0
+
+// ---- regression: rewind ----
+.fx-regress
+  --out: 2.3s
+  .vhs
+    position: absolute
+    inset: 0
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 5px), rgba(20, 30, 60, 0.35)
+    animation: vhs 2.8s ease both
+  .rew
+    position: absolute
+    top: 14%
+    left: 6%
+    margin: 0
+    color: #fff
+    font: 700 clamp(1.2rem, 3vw, 2rem) 'Courier New', monospace
+    text-shadow: 2px 0 #f0f, -2px 0 #0ff
+  .clock
+    position: absolute
+    left: 50%
+    top: 62%
+    width: 90px
+    height: 90px
+    translate: -50% -50%
+    border: 4px solid #fff
+    border-radius: 50%
+    span
+      position: absolute
+      left: 50%
+      bottom: 50%
+      width: 4px
+      height: 36px
+      margin-left: -2px
+      background: #ffd54f
+      transform-origin: 50% 100%
+      animation: backwards 0.7s linear 4
+
+@keyframes vhs
+  from, to
+    opacity: 0
+  15%, 85%
+    opacity: 1
+@keyframes backwards
+  from
+    rotate: 0deg
+  to
+    rotate: -360deg
+
+// ---- murim: plum blossoms and sword qi ----
+.fx-murim
+  --out: 2.9s
+  .petal
+    position: absolute
+    top: -5%
+    width: 14px
+    height: 10px
+    border-radius: 70% 0 70% 0
+    background: linear-gradient(135deg, #ffd1e3, #f48fb1)
+    animation: petal linear both
+  .qi
+    position: absolute
+    left: -10%
+    top: 48%
+    width: 120%
+    height: 6px
+    rotate: -12deg
+    border-radius: 6px
+    background: linear-gradient(90deg, transparent, #fff, #f8bbd0, transparent)
+    box-shadow: 0 0 24px #f48fb1
+    animation: qi 0.7s ease-out 0.3s both
+  .caption
+    color: #fce4ec
+    text-shadow: 0 0 14px #ec407a, 3px 3px 0 #000
+
+@keyframes petal
+  from
+    transform: translate(0, 0) rotate(0deg)
+    opacity: 0
+  10%
+    opacity: 1
+  to
+    transform: translate(-60px, 110vh) rotate(540deg)
+    opacity: 0.6
+@keyframes qi
+  from
+    clip-path: inset(0 100% 0 0)
+  60%
+    clip-path: inset(0 0 0 0)
+    opacity: 1
+  to
+    opacity: 0
+
+// ---- glowing floor messages ----
+.fx-messages
+  --out: 3.3s
+  .floor
+    position: absolute
+    left: 50%
+    bottom: 8%
+    display: flex
+    flex-direction: column
+    align-items: center
+    gap: 1.4rem
+    translate: -50% 0
+    perspective: 400px
+  .msg
+    display: block
+    transform: rotateX(55deg)
+    color: #ffcf73
+    font: italic 600 clamp(1rem, 3vw, 1.6rem) Georgia, serif
+    text-shadow: 0 0 10px #ff9800, 0 0 22px #ff6d00
+    animation: msg 3.8s ease both
+    &:nth-child(2)
+      animation-delay: 0.25s
+    &:nth-child(3)
+      animation-delay: 0.5s
+  .caption
+    color: #ffe0b2
+    font-family: Georgia, serif
+    text-shadow: 0 0 16px #ff9800, 3px 3px 0 #000
+
+@keyframes msg
+  from, to
+    opacity: 0
+  20%, 80%
+    opacity: 1
+
+// ---- class trial ----
+.fx-trial
+  --out: 2.3s
+  .panels
+    position: absolute
+    inset: 0
+    background: repeating-linear-gradient(115deg, rgba(255, 60, 160, 0.35) 0 60px, rgba(40, 0, 60, 0.55) 60px 120px)
+    animation: fade-in-out 2.8s ease both
+  .bullet
+    position: absolute
+    left: 0
+    top: 47%
+    padding: 0.35rem 1rem 0.35rem 1.4rem
+    border-radius: 0 999px 999px 0
+    background: linear-gradient(90deg, #ffd54f, #ffb300)
+    color: #3a1000
+    font: 900 1.1rem Impact, 'Arial Black', sans-serif
+    letter-spacing: 0.1em
+    box-shadow: 0 0 18px #ff4fa3
+    animation: bullet 0.6s cubic-bezier(0.5, 0, 0.9, 0.6) both
+  .cracks
+    position: absolute
+    left: 50%
+    top: 50%
+    width: min(90vw, 700px)
+    translate: -50% -50%
+    path
+      fill: none
+      stroke: rgba(255, 255, 255, 0.85)
+      stroke-width: 3
+      stroke-dasharray: 600
+      animation: crack 0.4s ease-out 0.55s both
+  .caption
+    color: #fff35c
+    text-shadow: 0 0 14px #ff4fa3, 4px 4px 0 #5a0040
+
+@keyframes bullet
+  from
+    translate: -110% 0
+  to
+    translate: calc(50vw - 50%) 0
+    opacity: 0.9
+@keyframes crack
+  from
+    stroke-dashoffset: 600
+  to
+    stroke-dashoffset: 0
+
+// ---- the paper charm ----
+.fx-charm
+  --out: 3.2s
+  .hall
+    position: absolute
+    inset: 0
+    background: radial-gradient(ellipse at 50% 60%, rgba(70, 30, 20, 0.35), rgba(0, 0, 0, 0.92) 70%)
+    animation: fade-in-out 3.8s ease both
+  .doll
+    position: absolute
+    left: 50%
+    top: 68%
+    width: 120px
+    translate: -50% -50%
+    .paper
+      fill: #efe4cf
+      stroke: #6d4c41
+      stroke-width: 2
+    .limb
+      stroke: #efe4cf
+      stroke-width: 7
+      stroke-linecap: round
+    .mini-burger
+      fill: #e0a050
+      rect:nth-of-type(1)
+        fill: #5b3416
+  .doll.left
+    clip-path: polygon(0 0, 52% 0, 46% 30%, 54% 55%, 44% 100%, 0 100%)
+    animation: tear-left 1.6s ease-in 0.9s both
+  .doll.right
+    clip-path: polygon(52% 0, 100% 0, 100% 100%, 44% 100%, 54% 55%, 46% 30%)
+    animation: tear-right 1.6s ease-in 0.9s both
+  .caption
+    color: #ffcdd2
+    font-family: Georgia, serif
+    text-shadow: 0 0 16px #b71c1c, 3px 3px 0 #000
+
+@keyframes tear-left
+  to
+    transform: translate(-50px, 20px) rotate(-14deg)
+    opacity: 0.4
+@keyframes tear-right
+  to
+    transform: translate(50px, 20px) rotate(14deg)
+    opacity: 0.4
+
+// ---- item get ----
+.fx-itemget
+  --out: 2.7s
+  .rays
+    position: absolute
+    left: 50%
+    top: 58%
+    width: 70vmin
+    height: 70vmin
+    translate: -50% -50%
+    border-radius: 50%
+    background: repeating-conic-gradient(rgba(255, 236, 140, 0.55) 0 8deg, transparent 8deg 24deg)
+    mask-image: radial-gradient(circle, #000 20%, transparent 70%)
+    animation: rays 3.2s linear both
+  .prize
+    position: absolute
+    left: 50%
+    top: 58%
+    font-size: 5rem
+    translate: -50% -50%
+    filter: drop-shadow(0 0 16px #ffe082)
+    animation: raise 0.8s cubic-bezier(0.2, 1.3, 0.4, 1) both
+  .textbox
+    position: absolute
+    left: 50%
+    bottom: 10%
+    width: min(560px, 88vw)
+    margin: 0
+    padding: 0.8rem 1.1rem
+    translate: -50% 0
+    border: 3px double #fff
+    border-radius: 6px
+    background: rgba(0, 0, 0, 0.88)
+    color: #fff
+    font: 500 1.05rem/1.4 Georgia, serif
+    animation: fade-in-out 3.2s ease both
+  .caption
+    color: #fff8e1
+    text-shadow: 0 0 16px #ffc107, 3px 3px 0 #000
+
+@keyframes rays
+  from
+    opacity: 0
+    rotate: 0deg
+  20%, 80%
+    opacity: 1
+  to
+    opacity: 0
+    rotate: 40deg
+@keyframes raise
+  from
+    translate: -50% 20%
+    opacity: 0

@@ -1,0 +1,170 @@
+@let a = ad();
+<!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+<section
+  class="commercial"
+  role="region"
+  aria-roledescription="commercial break"
+  [attr.aria-label]="'Commercial break: ' + a.brand"
+  [style.--ad-bg]="a.colors[0]"
+  [style.--ad-accent]="a.colors[1]"
+  [style.--ad-text]="a.colors[2]"
+>
+  <p class="chip">Commercial break</p>
+
+  <div class="stage">
+    <svg class="art" viewBox="0 0 200 160" aria-hidden="true" focusable="false">
+      <g class="sunburst">
+        @for (r of [0, 30, 60, 90, 120, 150]; track r) {
+          <rect
+            x="96"
+            y="-60"
+            width="8"
+            height="280"
+            [attr.transform]="'rotate(' + r + ' 100 80)'"
+          />
+        }
+      </g>
+
+      <!-- Backdrops drawn behind the burger for some ads. -->
+      @switch (a.art) {
+        @case ('blade') {
+          <g class="sway">
+            <rect
+              x="92"
+              y="-6"
+              width="34"
+              height="150"
+              rx="3"
+              class="slab"
+              transform="rotate(18 109 70)"
+            />
+            <rect
+              x="82"
+              y="138"
+              width="54"
+              height="9"
+              rx="3"
+              class="guard"
+              transform="rotate(18 109 70)"
+            />
+          </g>
+        }
+        @case ('hex') {
+          <g class="hexgrid">
+            @for (h of hexes; track $index) {
+              <path [attr.d]="h" />
+            }
+          </g>
+        }
+        @case ('window') {
+          <g class="sys">
+            <rect x="18" y="14" width="164" height="54" rx="4" />
+            <text x="100" y="30" text-anchor="middle" class="sys-title">{{ windowText()[0] }}</text>
+            <text x="100" y="46" text-anchor="middle">{{ windowText()[1] }}</text>
+            <text x="100" y="60" text-anchor="middle" class="sys-dim">{{ windowText()[2] }}</text>
+          </g>
+        }
+        @case ('sphere') {
+          <circle cx="100" cy="72" r="58" class="sphere" />
+          <ellipse cx="62" cy="54" rx="12" ry="8" class="sphere-shine" />
+          <text x="100" y="36" text-anchor="middle" class="sphere-text">ORDER NOW</text>
+        }
+      }
+
+      @switch (a.art) {
+        @case ('pickle') {
+          <g class="bob">
+            <ellipse cx="100" cy="82" rx="30" ry="58" class="pickle" />
+            @for (s of [0, 1, 2, 3, 4, 5]; track s) {
+              <circle [attr.cx]="88 + (s % 2) * 22" [attr.cy]="44 + s * 13" r="3" class="bump" />
+            }
+            <circle cx="90" cy="66" r="4" class="eye" />
+            <circle cx="110" cy="66" r="4" class="eye" />
+            <path d="M88 84 Q100 96 112 84" class="smile" />
+          </g>
+        }
+        @case ('moon') {
+          <circle cx="150" cy="34" r="20" class="moon" />
+          <circle cx="158" cy="28" r="18" class="moon-bite" />
+          <g class="lurk">
+            <path d="M60 104 Q100 70 140 104 Z" class="bun" />
+            <rect x="58" y="104" width="84" height="10" rx="5" class="patty" />
+            <rect x="60" y="114" width="80" height="12" rx="6" class="bun" />
+            <circle cx="88" cy="94" r="3.5" class="glow-eye" />
+            <circle cx="112" cy="94" r="3.5" class="glow-eye" />
+          </g>
+        }
+        @default {
+          <g [class]="a.art === 'wings' ? 'fly' : 'bob'">
+            @if (a.art === 'wings') {
+              <path d="M58 84 Q20 60 14 88 Q34 84 58 96 Z" class="wing" />
+              <path d="M142 84 Q180 60 186 88 Q166 84 142 96 Z" class="wing" />
+            }
+            <!-- bottom bun, patties (with cheese), top bun -->
+            <rect x="60" y="112" width="80" height="14" rx="7" class="bun" />
+            @for (i of layers(); track i) {
+              <g [attr.transform]="'translate(0 ' + (100 - i * 12) + ')'">
+                <rect x="56" y="0" width="88" height="10" rx="5" class="patty" />
+                <path
+                  d="M58 0 L142 0 L136 5 L124 1 L112 6 L100 1 L88 6 L76 1 L64 5 Z"
+                  class="cheese"
+                />
+              </g>
+            }
+            <g [attr.transform]="'translate(0 ' + (topY() - 30) + ')'">
+              <path d="M58 30 Q60 0 100 0 Q140 0 142 30 Z" class="bun" />
+              @for (s of seeds(); track $index) {
+                <ellipse
+                  [attr.cx]="s.x"
+                  [attr.cy]="s.y + 4"
+                  rx="2.4"
+                  ry="1.2"
+                  [attr.transform]="'rotate(' + s.r + ' ' + s.x + ' ' + (s.y + 4) + ')'"
+                  class="seed"
+                />
+              }
+            </g>
+          </g>
+        }
+      }
+
+      @if (a.art === 'rain' || a.art === 'petals') {
+        <g class="rain">
+          @for (d of drops; track d.x) {
+            <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+            <rect
+              [attr.x]="d.x"
+              y="0"
+              width="9"
+              height="9"
+              rx="2"
+              [class]="'drop ' + dropKind()"
+              [style.animation-delay]="d.delay"
+            />
+          }
+        </g>
+      }
+    </svg>
+
+    <div class="copy">
+      <p class="brand">{{ a.brand }}</p>
+      <h2 class="headline">{{ a.headline }}</h2>
+      <p class="tagline">{{ a.tagline }}</p>
+      <p class="price">{{ a.price }}</p>
+    </div>
+  </div>
+
+  <p class="fine">{{ a.fine }} Not a real company. No burgers were harmed.</p>
+
+  <div class="bar">
+    <p class="countdown" aria-live="polite">
+      @if (remaining() > 0) {
+        Your burger resumes in <b>{{ remaining() }}</b>
+      }
+      @if (upNext(); as next) {
+        <span class="next">Up next: {{ next }}</span>
+      }
+    </p>
+    <button class="skip" type="button" (click)="skip.emit()">Skip ad ⏭</button>
+  </div>
+</section>

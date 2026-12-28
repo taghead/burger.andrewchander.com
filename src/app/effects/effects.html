@@ -124,6 +124,106 @@
             <div class="dark"></div>
             <div class="eyes"><span></span><span></span></div>
           }
+          @case ('berserk') {
+            <!-- A slab of iron far too big to be a spatula (an original drawing). -->
+            <div class="vignette"></div>
+            <svg class="slab" viewBox="0 0 120 600">
+              <rect
+                x="34"
+                y="0"
+                width="52"
+                height="470"
+                rx="6"
+                fill="#1b1b1b"
+                stroke="#555"
+                stroke-width="3"
+              />
+              <rect x="44" y="20" width="8" height="420" fill="#333" />
+              <rect x="18" y="470" width="84" height="16" rx="4" fill="#3a2a1a" />
+              <rect x="50" y="486" width="20" height="100" rx="6" fill="#5a3d24" />
+            </svg>
+            <div class="halves">
+              <span class="half left">🍔</span>
+              <span class="half right">🍔</span>
+            </div>
+          }
+          @case ('eva') {
+            <div class="hexes"></div>
+            <div class="side left"><span>EMERGENCY</span></div>
+            <div class="side right"><span>EMERGENCY</span></div>
+          }
+          @case ('status') {
+            <div class="window">
+              <p class="title">[ SYSTEM ]</p>
+              <p>Hidden quest unlocked: <b>Consume Another</b></p>
+              <p>Reward: +1 STR · +3 cholesterol</p>
+              <p class="dim">Failure: ??? (do not fail)</p>
+            </div>
+          }
+          @case ('regress') {
+            <div class="vhs"></div>
+            <p class="rew">◀◀ REWIND</p>
+            <div class="clock"><span></span></div>
+          }
+          @case ('murim') {
+            @for (p of petals; track p.x) {
+              <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+              <span
+                class="petal"
+                [style.left.%]="p.x"
+                [style.animation-delay.s]="p.delay"
+                [style.animation-duration.s]="p.speed"
+              ></span>
+            }
+            <div class="qi"></div>
+          }
+          @case ('trial') {
+            <div class="panels"></div>
+            <div class="bullet"><span>TRUTH FRY</span></div>
+            <svg class="cracks" viewBox="0 0 400 400">
+              <path
+                d="M200 200 L40 60 M200 200 L360 40 M200 200 L380 260 M200 200 L250 390 M200 200 L20 300 M200 200 L120 10 M120 128 L150 70 M290 150 L330 120 M270 290 L320 300 M110 250 L60 220"
+              />
+            </svg>
+          }
+          @case ('charm') {
+            <!-- An original paper doll with a burger, torn in two. -->
+            <div class="hall"></div>
+            <svg class="doll left" viewBox="0 0 100 140">
+              <circle cx="50" cy="22" r="15" class="paper" />
+              <path d="M34 40 h32 l10 56 h-52 z" class="paper" />
+              <path d="M36 46 l-18 22 M64 46 l18 22" class="limb" />
+              <path d="M42 96 v32 M58 96 v32" class="limb" />
+              <g class="mini-burger">
+                <path d="M40 66 q10 -10 20 0 z" />
+                <rect x="39" y="66" width="22" height="4" rx="2" />
+                <rect x="40" y="70" width="20" height="4" rx="2" />
+              </g>
+            </svg>
+            <svg class="doll right" viewBox="0 0 100 140">
+              <circle cx="50" cy="22" r="15" class="paper" />
+              <path d="M34 40 h32 l10 56 h-52 z" class="paper" />
+              <path d="M36 46 l-18 22 M64 46 l18 22" class="limb" />
+              <path d="M42 96 v32 M58 96 v32" class="limb" />
+              <g class="mini-burger">
+                <path d="M40 66 q10 -10 20 0 z" />
+                <rect x="39" y="66" width="22" height="4" rx="2" />
+                <rect x="40" y="70" width="20" height="4" rx="2" />
+              </g>
+            </svg>
+          }
+          @case ('itemget') {
+            <div class="rays"></div>
+            <span class="prize">🍔</span>
+            <p class="textbox">You got a burger! Eat it right away. It won’t keep.</p>
+          }
+          @case ('messages') {
+            <div class="floor">
+              @for (line of floorMessages; track line) {
+                <span class="msg">{{ line }}</span>
+              }
+            </div>
+          }
         }
       }
       <p class="caption">{{ moment.caption }}</p>

@@ -44,4 +44,23 @@ describe('burger moments', () => {
   it('has captions for every moment', () => {
     for (const e of EFFECTS) expect(CAPTIONS[e].length).toBeGreaterThan(0);
   });
+
+  it('matches the anime, manhwa and manga moments to clips about them', () => {
+    const c = (title: string) => ({
+      id: 'x',
+      kind: 'youtube' as const,
+      youtubeId: 'aaaaaaaaaaa',
+      title,
+      source: null,
+    });
+    expect(themedEffect(c('Berserk burger'))).toBe('berserk');
+    expect(themedEffect(c('Evangelion cafe tour'))).toBe('eva');
+    expect(themedEffect(c('Murim burger stand'))).toBe('murim');
+    expect(themedEffect(c('Elden Ring cooking'))).toBe('messages');
+    expect(themedEffect(c('Regression day 2'))).toBe('regress');
+  });
+
+  it('has captions for every moment', () => {
+    for (const kind of EFFECTS) expect(CAPTIONS[kind].length).toBeGreaterThan(0);
+  });
 });

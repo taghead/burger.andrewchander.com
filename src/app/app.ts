@@ -1,5 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { EffectsLayer } from './effects/effects';
+import { AdBreaks } from './commercials/ads';
+import { Hud, HudLayer } from './hud/hud';
 import { Sound } from './effects/sound.service';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
@@ -20,12 +22,15 @@ import { VisualizerBackground } from './visualizer/visualizer-background';
     VisualizerBackground,
     BootIntro,
     EffectsLayer,
+    HudLayer,
   ],
   templateUrl: './app.html',
   styleUrl: './app.sass',
 })
 export class App {
   protected readonly sound = inject(Sound);
+  protected readonly ads = inject(AdBreaks);
+  protected readonly hud = inject(Hud);
   protected readonly comingSoon: { icon: IconName; label: string }[] = [
     { icon: 'add_to_photos', label: 'submit video' },
     { icon: 'feedback', label: 'feedback' },
