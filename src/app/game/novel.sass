@@ -165,10 +165,21 @@
   font-size: 0.8rem
   animation: breathe 1s ease-in-out infinite alternate
 .choices
+  // In the middle of the screen, well away from the Consume button's spot.
+  position: absolute
+  inset: 0
+  z-index: 3
   display: grid
-  gap: 0.6rem
+  gap: 0.8rem
+  place-content: center
   justify-items: center
-  margin: 1rem 0 0
+  background: rgba(0, 0, 0, 0.45)
+  opacity: 0.5
+  transition: opacity 0.3s ease
+  &.armed
+    opacity: 1
+  button[aria-disabled='true']
+    cursor: wait
   button
     min-width: 240px
     padding: 0.7rem 1.2rem
@@ -363,7 +374,8 @@
   position: relative
   z-index: 2
   width: min(720px, 94vw)
-  margin: auto auto 2rem
+  margin: auto
+  align-self: center
   padding: 1rem 1.2rem
   border: 2px solid #ff4fa3
   border-radius: 10px
@@ -394,6 +406,9 @@
   .bullets
     display: grid
     gap: 0.4rem
+    button[aria-disabled='true']
+      opacity: 0.5
+      cursor: wait
     button
       padding: 0.55rem 0.9rem
       border: 1px solid #ff7ab8

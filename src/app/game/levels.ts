@@ -177,7 +177,8 @@ const POV: Record<SceneId, (place: string) => string> = {
 
 /** Points to clear stage n (n ≥ 6) once you've reached it: a few seconds of spamming. */
 export function stageLength(n: number): number {
-  return 40 + Math.floor(1.5 * (n - 6));
+  // grows a little, then stays short (there's always a next thing within seconds)
+  return Math.min(220, 40 + Math.floor(1.5 * (n - 6)));
 }
 
 const HANDMADE_STYLE: Record<SceneId, { art: Art; genre: Genre }> = {

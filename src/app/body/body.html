@@ -60,6 +60,8 @@
           type="button"
           [class]="'consume skin-' + game.skin()"
           [class.beckon]="game.stage() === 'intro1' || game.stage() === 'intro3'"
+          [class.held]="holding()"
+          aria-keyshortcuts="Space"
           (click)="consumeAnother()"
         >
           Consume Another <span class="burger" aria-hidden="true">{{ game.icon() }}</span>

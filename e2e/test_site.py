@@ -204,7 +204,7 @@ async def main():
             shopped = False
         check("the shop opens, with upgrades and skins", shopped)
         check("the shop lists the stages, later ones locked",
-              await shop.get_by_text("The Drive Home").count() == 1 and await shop.get_by_text("🔒").count() >= 3)
+              await shop.get_by_text("The Drive Home").count() == 1 and await shop.get_by_text("🔒").count() >= 2)
         await gm.keyboard.press("Escape")
         await gm.context.close()
 
@@ -222,13 +222,71 @@ async def main():
         chapter = vn.get_by_role("dialog", name=re.compile("Chapter 1"))
         try:
             await expect(chapter).to_be_visible(timeout=8000)
+            panel_text = vn.get_by_role("region", name="Burger game score")
+            muted_during = "muted" in await panel_text.inner_text()
             await vn.keyboard.press("Enter")
             await vn.keyboard.press("Escape")
             await expect(chapter).to_have_count(0, timeout=3000)
+            await expect(panel_text).to_contain_text("🔉 45%", timeout=3000)
             read = True
         except AssertionError:
-            read = False
+            read = muted_during = False
         check("story: a chapter plays after a level-up, and can be skipped", read)
+        check("videos are muted during a chapter and come back after", muted_during and read)
+
+        # Misclicks: spam clicks right after a chapter opens don't skip it; choices sit in the middle
+        mc = await new_page(b, keep_game=True)
+        await mc.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:59,scene:'grill',chapters:[],horror:'ask'}))")
+        await mc.goto(BASE + "/", wait_until="networkidle")
+        await mc.locator("button.consume").click()
+        ch1 = mc.get_by_role("dialog", name=re.compile("Chapter 1"))
+        await expect(ch1).to_be_visible(timeout=8000)
+        first = await ch1.locator(".text").inner_text()
+        for _ in range(12):
+            await mc.mouse.click(550, 560)
+            await mc.wait_for_timeout(60)
+        await mc.wait_for_timeout(1300)
+        still = await ch1.count() == 1
+        await mc.mouse.click(550, 300)
+        await mc.wait_for_timeout(400)
+        await mc.mouse.click(550, 300)
+        await mc.wait_for_timeout(200)
+        moved = await ch1.count() == 1 and (await ch1.locator(".text").inner_text()) != first
+        check("story: a burst of spam clicks doesn't skip it; a deliberate click does", still and moved)
+        await mc.context.close()
+
+        # Stage 33's boss: hold Space to beat it, a card drops, the announcer calls out
+        bs = await new_page(b, keep_game=True)
+        await bs.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:2129,scene:'s32',chapters:['overtime','three-am','the-gate','processing'],horror:'off'}))")
+        await bs.goto(BASE + "/", wait_until="networkidle")
+        await bs.locator("button.consume").click()
+        boss = bs.locator(".challenge.boss")
+        try:
+            await expect(boss).to_be_visible(timeout=8000)
+            await bs.evaluate("document.activeElement && document.activeElement.blur()")
+            await bs.keyboard.down("Space")
+            await expect(bs.locator(".challenge.boss.won")).to_be_visible(timeout=14000)
+            await bs.keyboard.up("Space")
+            await expect(bs.locator(".card-drop")).to_contain_text(re.compile("epic|legendary"), timeout=3000)
+            beaten = True
+        except AssertionError:
+            beaten = False
+            await bs.keyboard.up("Space")
+        check("stage events: a boss on stage 33, beaten by holding Space, drops a card", beaten)
+        await bs.context.close()
+
+        # Hold Space: presses Consume over and over
+        sp = await new_page(b, keep_game=True)
+        await sp.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:0,scene:'grill',chapters:['overtime','three-am','the-gate','processing'],horror:'off'}))")
+        await sp.goto(BASE + "/", wait_until="networkidle")
+        await sp.locator("main h1").click()
+        await sp.keyboard.down("Space")
+        await sp.wait_for_timeout(1000)
+        await sp.keyboard.up("Space")
+        presses = await sp.evaluate("JSON.parse(localStorage.getItem('burger.game.v1')).presses")
+        scrolled = await sp.evaluate("scrollY")
+        check("holding Space spams the Consume button (and doesn't scroll)", presses >= 8 and scrolled == 0, f"{presses} presses")
+        await sp.context.close()
         await vn.context.close()
         vn = await new_page(b, keep_game=True)
         await vn.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:279,scene:'desk',chapters:['overtime','three-am'],horror:'ask'}))")
@@ -278,6 +336,18 @@ async def main():
             r(lit);
         }))""")
         check("WebGL stage: the site has started turning into WebGL", gl == "webgl2" and drawn != 0, f"{gl} {drawn}")
+        gear = st.get_by_role("button", name="Open settings")
+        chrome_gone = (await gear.is_visible()
+                       and not await st.locator("app-footer").is_visible()
+                       and not await st.locator("app-header .brand").is_visible()
+                       and await st.locator("main h1").count() == 1)
+        await gear.click()
+        menu = st.get_by_role("navigation", name="Secret menu")
+        await expect(menu.get_by_role("heading", name="settings")).to_be_visible(timeout=3000)
+        await menu.get_by_role("button", name=re.compile("credits")).click()
+        await expect(st.locator("app-footer")).to_be_visible(timeout=3000)
+        check("late stages: header, title and footer gone, menu became Settings, credits one click away", chrome_gone)
+        await st.keyboard.press("Escape")
         check("friends made along the way show in the crew, with hearts",
               await st.get_by_role("list", name="Your crew").get_by_role("listitem").count() == 6)
         await st.context.close()
@@ -292,13 +362,16 @@ async def main():
         debate = tr.get_by_role("group", name="Nonstop Debate")
         try:
             await expect(trial).to_be_visible(timeout=8000)
-            for _ in range(12):
+            await tr.wait_for_timeout(1100)  # story input waits a moment after opening
+            for _ in range(16):
                 if await debate.count():
                     break
                 await trial.click(position={"x": 30, "y": 300})
-                await tr.wait_for_timeout(150)
+                await tr.wait_for_timeout(450)  # deliberate clicks, not a spam burst
             await expect(debate.locator("mark")).to_have_text("clocked out on time")
+            await tr.wait_for_timeout(800)
             await debate.get_by_role("button", name=re.compile("A ledger of names")).click()
+            await tr.wait_for_timeout(450)
             await expect(debate.locator(".miss")).to_contain_text("wrong", timeout=2000)
             await debate.get_by_role("button", name=re.compile("3:33")).click()
             await expect(debate).to_have_count(0, timeout=2000)

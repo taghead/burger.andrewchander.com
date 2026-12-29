@@ -12,6 +12,36 @@ authored as "Claude". The idea, the look and the original code are human-made.
 
 ## 2.5.0 — 2026-12-28 (AI-assisted)
 
+**More to do past stage 300**
+- Stage events on most stages: a boss every 33rd stage (health bar, timer, big payout),
+  rush and rhythm challenges, golden rain, double points and mystery boxes.
+- Collectible reference cards (common, rare, epic, legendary, and 1-in-50 shiny) from
+  stages, events and bosses, with a card book in the shop; duplicates pay Bun Bucks.
+- Critical hits (×5, with a shake), FEVER at a 50 combo (×2, a rainbow frame) and an
+  announcer for combo milestones (spoken, with sounds on).
+- Later stages stay short (they stop growing at 220 points).
+- Hold Space to spam the button. Spam clicks no longer skip story lines or pick choices;
+  choices sit in the middle of the screen.
+
+**Remix: more genres, and vocals**
+- Ten more genres: acid jazz (Persona vibes), heroic adventure (Zelda), dark fantasy
+  orchestral (Twilight Princess), monk chant and drums (Halo), lurching alt-metal (System of
+  a Down), groove metal (Prong), stuttery hip-hop funk (Missy Elliott), G-funk (Ice Cube),
+  big-room EDM with build-ups and drops, and hard trance with hype shouts (Scooter).
+  Genre-level only: no melodies or lyrics copied.
+- Vocals: hooky words from the clip's title and source details, sung, rapped, shouted or
+  chanted by the browser's speech voice in the genre's style; snapshots of local clips that
+  sound like speech become vocal chops and stutters.
+
+**Videos, the chrome and the black-and-white look**
+- Videos play quieter (45%), drop to 5% as the remix fills up, are muted during story
+  chapters, choices and trials, and play faster or slower with the stage's genre and the
+  mood (hype speeds them up; the dark acts and a friend gone quiet slow them down).
+- As the stages climb the footer (by 33), the navbar (by 66) and the heading (by 99) fade
+  away; at 111 the menu button becomes Settings. Credits stay one click away in the menu.
+- Black-and-white stages drift between tones (sepia, moonlight, blood red, night vision,
+  negative and more).
+
 **A smoother start-up**
 - The intro is redrawn at full resolution: smooth tapered ribbons sweep in from the first
   frame, tighten into a spinning ring, a proper burger springs out of the core, then a

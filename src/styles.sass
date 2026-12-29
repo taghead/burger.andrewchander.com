@@ -175,3 +175,49 @@ html.burger-shake app-root
 .skin-classic
   background: var(--burger-blue-grey)
   color: #fff
+
+// ---------- the chrome falls away as the stages climb (ui-fade.ts) ----------
+app-footer
+  display: block
+  opacity: var(--ui-footer, 1)
+  transition: opacity 1.2s ease
+html.ui-no-footer app-footer
+  display: none
+app-header .brand
+  opacity: var(--ui-nav, 1)
+  transition: opacity 1.2s ease
+app-header mat-toolbar
+  background: color-mix(in srgb, var(--burger-surface) calc(var(--ui-nav, 1) * 100%), transparent) !important
+  backdrop-filter: blur(calc(var(--ui-nav, 1) * 3px)) !important
+// Gone: only the menu button is left, floating top left.
+html.ui-no-nav
+  app-header
+    position: fixed
+    top: 8px
+    left: 8px
+    z-index: 9500
+  app-header mat-toolbar
+    min-height: 0
+    padding: 0
+    background: transparent !important
+  app-header .brand, app-header .spacer
+    display: none
+  app-header .menu-button
+    background: rgba(0, 0, 0, 0.55)
+    color: #fff
+  app-game-layer .panel
+    top: 64px
+.main > h1
+  opacity: var(--ui-heading, 1)
+  transition: opacity 1.2s ease
+// Gone from the screen, still there for screen readers.
+html.ui-no-heading .main > h1
+  position: absolute
+  width: 1px
+  height: 1px
+  overflow: hidden
+  clip-path: inset(50%)
+  white-space: nowrap
+@media (prefers-reduced-motion: reduce)
+  app-footer, app-header .brand, .main > h1
+    transition: none

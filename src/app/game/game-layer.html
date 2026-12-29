@@ -7,6 +7,10 @@
       <p class="lvl">STAGE {{ here.n }}/1000 · {{ here.name }}</p>
       <p class="sign">{{ zodiac(here.n).label }}</p>
       <p class="style">🎨 {{ artNames[here.art] }} · 🎵 {{ genreNames[here.genre] }}</p>
+      <p class="style">
+        📺 {{ mix.rate() }}× ·
+        {{ mix.cutscene() ? '🔇 muted' : '🔉 ' + (mix.volume() * 100).toFixed(0) + '%' }}
+      </p>
     }
     @if (progress(game.xp()); as pr) {
       <div
@@ -37,7 +41,8 @@
     @if (remix.live()) {
       <p class="remix">
         🎛 Remix {{ (remix.level() * 100).toFixed(0) }}% · {{ remix.genreName() }} ·
-        {{ remix.samples() }} samples · {{ remix.tempo() }} BPM
+        {{ remix.samples() }} samples · 🎤 {{ remix.voices() }} voices · “{{ remix.words()[0] }}” ·
+        {{ remix.tempo() }} BPM
       </p>
     }
     @if (game.powered('frenzy')) {
@@ -93,6 +98,99 @@
         </p>
         @if (m.kind !== 'away') {
           <span class="kira" aria-hidden="true"><i></i><i></i><i></i></span>
+        }
+      </div>
+    }
+  }
+
+  @if (game.challenge(); as ch) {
+    <div
+      class="challenge"
+      [class]="'challenge ' + ch.kind + (ch.result ? ' ' + ch.result : '')"
+      role="status"
+    >
+      <p class="ch-title">
+        {{ ch.result === 'won' ? 'CLEAR!' : ch.result === 'lost' ? 'TIME!' : ch.title }}
+      </p>
+      <p class="ch-blurb">{{ ch.blurb }}</p>
+      @if (ch.boss; as b) {
+        <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+        <div class="boss-art" aria-hidden="true" [style.--hp]="1 - ch.progress / ch.goal">
+          <span class="boss-face">{{ b.face }}</span><span class="boss-brow">😠</span>
+        </div>
+      }
+      @if (ch.goal > 0 && ch.kind !== 'mystery') {
+        <div
+          class="ch-bar"
+          role="progressbar"
+          aria-label="Challenge progress"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="ch.goal"
+          [attr.aria-valuenow]="ch.progress"
+        >
+          <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+          <span
+            [style.width.%]="
+              (ch.kind === 'boss' ? 1 - ch.progress / ch.goal : ch.progress / ch.goal) * 100
+            "
+          ></span>
+        </div>
+      }
+      @if (!ch.result) {
+        <div class="ch-time">
+          <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+          <span [style.animation-duration.ms]="ch.endsAt - ch.startedAt"></span>
+        </div>
+      }
+      @if (ch.kind === 'mystery' && !ch.result) {
+        <div class="boxes">
+          @for (b of [0, 1, 2]; track b) {
+            <button
+              type="button"
+              [attr.aria-label]="'Mystery box ' + (b + 1)"
+              (click)="game.openBox(b)"
+            >
+              🎁
+            </button>
+          }
+        </div>
+      }
+    </div>
+    @if (ch.kind === 'rhythm' && !ch.result) {
+      <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+      <span class="beat-ring" aria-hidden="true" [style.animation-duration.ms]="ch.beat"></span>
+    }
+  }
+
+  @if (game.fever()) {
+    <div class="fever-frame" aria-hidden="true"></div>
+    <p class="fever-tag" aria-hidden="true">🔥 FEVER ×2 🔥</p>
+  }
+
+  @if (game.call(); as c) {
+    @for (x of [c.id]; track x) {
+      <p class="call" aria-hidden="true">{{ c.text }}</p>
+    }
+  }
+
+  @if (game.cardDrop(); as d) {
+    @for (x of [d.id]; track x) {
+      <div
+        class="card-drop"
+        [class]="'card-drop ' + d.rarity"
+        [class.shiny]="d.shiny"
+        role="status"
+      >
+        <div class="card">
+          <span class="motif" aria-hidden="true">{{ d.motif }}</span>
+          <b>{{ d.work }}</b>
+          <small>{{ d.note }}</small>
+          <em>{{ (d.shiny ? '✨ shiny ' : '') + d.rarity }}</em>
+        </div>
+        @if (d.duplicate) {
+          <p class="dup">duplicate · +{{ d.bucks }} Bun Bucks</p>
+        } @else {
+          <p class="dup">new card!</p>
         }
       </div>
     }
@@ -257,6 +355,29 @@
       }
     }
 
+    <h3>Cards</h3>
+    <p class="effect">
+      {{ cardList().length }} / {{ totalCards }} collected · {{ shinyCount() }} shiny. Cards drop
+      from stages, events and bosses.
+    </p>
+    @if (cardList().length) {
+      <ul class="card-book" aria-label="Your cards">
+        @for (c of cardList(); track c.work) {
+          <li
+            [class]="'mini ' + c.rarity"
+            [class.shiny]="c.shiny"
+            [attr.title]="c.work + ' (' + c.rarity + ')'"
+          >
+            <span aria-hidden="true">{{ c.motif }}</span>
+            <span class="sr-only">{{ c.work }}, {{ c.rarity }}{{ c.shiny ? ', shiny' : '' }}</span>
+            @if (c.count > 1) {
+              <small>×{{ c.count }}</small>
+            }
+          </li>
+        }
+      </ul>
+    }
+
     <h3>Button skins</h3>
     <ul class="items">
       @for (s of skinList; track s.id) {
@@ -282,8 +403,8 @@
     </ul>
 
     <p class="how">
-      Press fast to build a combo (×0.5 every 5 presses, up to ×6). When the combo drops, the run's
-      score counts for your best. Catch golden burgers for power-ups.
+      Press fast (or hold Space) to build a combo (×0.5 every 5 presses, up to ×6). When the combo
+      drops, the run's score counts for your best. Catch golden burgers for power-ups.
     </p>
     <button type="button" class="reset" (click)="reset()">
       {{ confirmReset() ? 'Really reset? Click again' : 'Reset progress' }}

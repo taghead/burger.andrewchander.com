@@ -145,7 +145,9 @@ html[data-gl] app-body .screen-frame
 // ---------- art styles (from each stage's reference) ----------
 html[data-art='noir'], html[data-art='ink']
   app-scene .scene, app-visualizer-background, app-webgl-stage canvas, app-body .screen-frame
-    filter: grayscale(1) contrast(1.25)
+    // drifts between tones (webgl/tones.ts)
+    filter: var(--bw-filter, grayscale(1) contrast(1.25))
+    transition: filter 1.5s ease
 html[data-art='rubberhose']
   app-scene .scene, app-visualizer-background, app-webgl-stage canvas
     filter: sepia(0.85) contrast(1.15) brightness(0.95)
@@ -158,3 +160,19 @@ html[data-art='comic']
 html[data-art='neon']
   app-scene .scene
     filter: hue-rotate(var(--stage-hue, 0deg)) saturate(1.4) brightness(0.85)
+
+// a critical hit shakes the player a little (no flashing)
+@keyframes crit-shake
+  20%
+    translate: -4px 2px
+  40%
+    translate: 4px -2px
+  60%
+    translate: -2px -1px
+  80%
+    translate: 2px 1px
+app-body .screen-frame.crit-shake
+  animation: crit-shake 0.22s ease-out
+@media (prefers-reduced-motion: reduce)
+  app-body .screen-frame.crit-shake
+    animation: none

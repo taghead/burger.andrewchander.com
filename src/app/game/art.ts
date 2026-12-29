@@ -31,7 +31,17 @@ export type Genre =
   | 'western'
   | 'horror'
   | 'taiko'
-  | 'rock';
+  | 'rock'
+  | 'acidjazz'
+  | 'adventure'
+  | 'twilight'
+  | 'monks'
+  | 'altmetal'
+  | 'groovemetal'
+  | 'hiphopfunk'
+  | 'gfunk'
+  | 'edm'
+  | 'hardstyle';
 
 export const ART_NAMES: Record<Art, string> = {
   model: '3D CG',
@@ -61,6 +71,16 @@ export const GENRE_NAMES: Record<Genre, string> = {
   horror: 'horror ambience',
   taiko: 'taiko and shakuhachi',
   rock: 'anime rock',
+  acidjazz: 'acid jazz (Persona vibes)',
+  adventure: 'heroic adventure (Zelda vibes)',
+  twilight: 'dark fantasy orchestral (Twilight Princess vibes)',
+  monks: 'monk chant and drums (Halo vibes)',
+  altmetal: 'lurching alt-metal (System of a Down vibes)',
+  groovemetal: 'tight groove metal (Prong vibes)',
+  hiphopfunk: 'stuttery hip-hop funk (Missy Elliott vibes)',
+  gfunk: 'West Coast G-funk (Ice Cube vibes)',
+  edm: 'big-room EDM',
+  hardstyle: 'hard trance with hype shouts (Scooter vibes)',
 };
 
 /** First match wins. */
@@ -99,7 +119,7 @@ const ART_RULES: [RegExp, Art][] = [
     'watercolor',
   ],
   [
-    /Toy Story|WALL-E|^Up$|Finding Nemo|Monsters, Inc|Ratatouille|Inside Out|Coco|Shrek|How to Train|The Lion King|Beauty and the Beast|Halo|Mass Effect|Gears|Titanfall|Overwatch|Fortnite|Rocket League|Gran Turismo|Uncharted|The Last of Us|God of War|Witcher|Red Dead|Grand Theft Auto|Death Stranding|Hitman|Splinter|Counter-Strike|Call of Duty|BioShock|Portal|Half-Life 2|Left 4 Dead|Subnautica|Outer Wilds|Assassin|Fallout|Skyrim|Oblivion|Elden Ring|Dark Souls|Bloodborne|Demon's Souls|Nier|Kingdom Hearts|StarCraft|Warcraft|League of Legends|Dota|Super Smash|Splatoon|Interstellar|Gravity|Jurassic|Avatar|Alien|2001|Star Wars|Empire Strikes|Inception|Mad Max|Edge of Tomorrow|Burnout|Need for Speed|Prince of Persia|Dishonored|Civilization|SimCity|The Sims|Age of Empires|Guitar Hero|Dance Dance|Sonic/,
+    /Twilight Princess|Toy Story|WALL-E|^Up$|Finding Nemo|Monsters, Inc|Ratatouille|Inside Out|Coco|Shrek|How to Train|The Lion King|Beauty and the Beast|Halo|Mass Effect|Gears|Titanfall|Overwatch|Fortnite|Rocket League|Gran Turismo|Uncharted|The Last of Us|God of War|Witcher|Red Dead|Grand Theft Auto|Death Stranding|Hitman|Splinter|Counter-Strike|Call of Duty|BioShock|Portal|Half-Life 2|Left 4 Dead|Subnautica|Outer Wilds|Assassin|Fallout|Skyrim|Oblivion|Elden Ring|Dark Souls|Bloodborne|Demon's Souls|Nier|Kingdom Hearts|StarCraft|Warcraft|League of Legends|Dota|Super Smash|Splatoon|Interstellar|Gravity|Jurassic|Avatar|Alien|2001|Star Wars|Empire Strikes|Inception|Mad Max|Edge of Tomorrow|Burnout|Need for Speed|Prince of Persia|Dishonored|Civilization|SimCity|The Sims|Age of Empires|Guitar Hero|Dance Dance|Sonic/,
     'model',
   ],
   [
@@ -109,6 +129,34 @@ const ART_RULES: [RegExp, Art][] = [
 ];
 
 const GENRE_RULES: [RegExp, Genre][] = [
+  [/Twilight Princess/, 'twilight'],
+  [/^Halo$|Halo \d/, 'monks'],
+  [/Persona/, 'acidjazz'],
+  [
+    /^The Legend of Zelda$|Ocarina|Breath of the Wild|Majora|Zelda|Kingdom Hearts|Chrono Trigger|Secret of Mana/,
+    'adventure',
+  ],
+  [
+    /Chainsaw Man|Dorohedoro|Mob Psycho|Dandadan|Tokyo Ghoul|Parasyte|Fire Force|Hellsing/,
+    'altmetal',
+  ],
+  [/Gears|Mad Max|^Quake$|Goblin Slayer|Vinland|Fist of the North Star|Kaiju/, 'groovemetal'],
+  [
+    /Jet Set Radio|Spider-Verse|Splatoon|WarioWare|Rhythm Heaven|Ping Pong|Bocchi|Space Invaders/,
+    'hiphopfunk',
+  ],
+  [
+    /Grand Theft Auto: San|Grand Theft Auto V|Odd Taxi|Big Lebowski|Taxi Driver|Heat$|Crazy Taxi|Tony Hawk/,
+    'gfunk',
+  ],
+  [
+    /Rez|Tetris Effect|Fortnite|Rocket League|Overwatch|Sword Art|Among Us|Tron|Balatro|Vampire Survivors|League of Legends|Dota|Counter-Strike|Titanfall|Ready Player|Wreck/,
+    'edm',
+  ],
+  [
+    /Dance Dance|F-Zero|Burnout|Sonic|Tekken|Super Meat Boy|Need for Speed|Wipeout|Crazy Frog/,
+    'hardstyle',
+  ],
   [
     /Initial D|Mario Kart|Burnout|Need for Speed|Sonic|Ridge|Gran Turismo|Rocket League/,
     'eurobeat',

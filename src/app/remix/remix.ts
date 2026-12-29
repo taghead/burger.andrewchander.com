@@ -4,7 +4,15 @@ import { Game } from '../game/game';
 import { Visualizer } from '../visualizer/visualizer.service';
 import { GENRE_NAMES } from '../game/art';
 import { logReference } from '../references';
-import { GROOVES, Groove, chordFor, grooveBpm, hz, sampleRate } from './grooves';
+import { GROOVES, Groove, chordFor, grooveBpm, hz, patternsFor, sampleRate } from './grooves';
+import {
+  DELIVERY,
+  SPEECH_THRESHOLD,
+  VocalStyle,
+  perform,
+  phrasesFrom,
+  speechiness,
+} from './lyrics';
 
 /**
  * Remix: after a while in the burger game, the videos slowly fade down and turn
@@ -125,6 +133,18 @@ export class Remix {
   );
 
   private readonly bank = new SampleBank<AudioBuffer>();
+  /** Snapshots that sounded like speech, for vocal chops. */
+  private readonly voiceBank = new SampleBank<AudioBuffer>(6);
+  readonly voices = signal(0);
+  /** Hooky words from the current clip's text, for the vocals. */
+  readonly words = signal<string[]>(['burger']);
+  private wordIndex = 0;
+
+  /** The clip changed: pick new words from its text. */
+  setWords(texts: readonly (string | null | undefined)[]): void {
+    this.words.set(phrasesFrom(texts));
+    this.wordIndex = 0;
+  }
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -146,7 +166,11 @@ export class Remix {
   constructor() {
     effect(() => (this.live() ? void this.start() : this.stop()));
     // Turn the videos down as the remix grows (and back up when it stops).
-    effect(() => this.setVideoVolume(videoVolume(this.level())));
+    // Video volume, mute and speed live in VideoMix (body/video-mix.ts).
+    // No vocals over a story chapter.
+    effect(() => {
+      if (this.game.chapter()) Remix.hush();
+    });
     inject(DestroyRef).onDestroy(() => this.stop());
   }
 
@@ -208,26 +232,17 @@ export class Remix {
     }
   }
 
+  /** Stop any vocal mid-word. */
+  private static hush(): void {
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  }
+
   private stop(): void {
+    Remix.hush();
     if (this.timer) clearInterval(this.timer);
     if (this.sampler) clearInterval(this.sampler);
     this.timer = this.sampler = null;
     this.out?.disconnect();
-  }
-
-  private setVideoVolume(v: number): void {
-    this.visualizer.setVideoVolume(v);
-    // YouTube embeds: ask the player to turn down (needs enablejsapi=1 in the embed URL).
-    const message = JSON.stringify({
-      event: 'command',
-      func: 'setVolume',
-      args: [Math.round(v * 100)],
-    });
-    for (const f of document.querySelectorAll<HTMLIFrameElement>(
-      'iframe[src*="youtube-nocookie.com"]',
-    )) {
-      f.contentWindow?.postMessage(message, 'https://www.youtube-nocookie.com');
-    }
   }
 
   /** Perpetual sampling: a snapshot every 1.5 s, if it isn't silence. */
@@ -239,6 +254,10 @@ export class Remix {
     buffer.copyToChannel(data, 0);
     this.bank.add(buffer);
     this.samples.set(this.bank.size);
+    if (speechiness(data, ctx.sampleRate) >= SPEECH_THRESHOLD) {
+      this.voiceBank.add(buffer);
+      this.voices.set(this.voiceBank.size);
+    }
   }
 
   /** The look-ahead scheduler: books the next ~120 ms of steps. */
@@ -278,7 +297,9 @@ export class Remix {
   }
 
   private playStep(ctx: AudioContext, step: number, t: number, len: number, i: number): void {
-    const g = this.playing;
+    const g = patternsFor(this.playing, this.barCount);
+    if (g.builds) this.buildStep(ctx, step, t, len);
+    if (g.vocal !== 'none') this.vocalStep(ctx, g.vocal, step, t, len);
     const at = (p: string) => p[step] ?? '.';
     const chord = chordFor(g, this.barCount);
     if (at(g.kick) !== '.') this.kick(ctx, t, at(g.kick) === 'x' ? 1 : 0.5);
@@ -297,12 +318,15 @@ export class Remix {
     if (c !== '.') {
       const hold = c === 'l' ? len * 8 : len * 1.2;
       for (const d of chord)
-        this.tone(ctx, t, hz(g, d, g.dist ? 1 : 2), hold, g.chordWave, 0.09, {
-          filter: g.pad ? 1400 : 2600,
-          dist: g.dist,
-          attack: c === 'l' ? 0.08 : 0.004,
-          wet: true,
-        });
+        for (const detune of g.supersaw ? [-14, 0, 14] : [0])
+          this.tone(ctx, t, hz(g, d, g.dist ? 1 : 2), hold, g.chordWave, g.supersaw ? 0.05 : 0.09, {
+            filter: g.pad ? 1400 : 2600,
+            dist: g.dist,
+            attack: c === 'l' ? 0.08 : 0.004,
+            cents: detune,
+            formant: g.formant,
+            wet: true,
+          });
     }
     if (g.pad && step === 0)
       for (const d of chord)
@@ -374,6 +398,83 @@ export class Remix {
             },
           );
         break;
+      case 'whine':
+        // a high sine that glides between notes (G-funk)
+        if (step === 0 || step === 6 || step === 10)
+          this.tone(
+            ctx,
+            t,
+            hz(g, chord[0]! + [4, 6, 4][Math.floor(step / 5)]!, 3),
+            len * 5,
+            'sine',
+            0.07,
+            {
+              vibrato: 5,
+              glide: hz(g, chord[0]! + [2, 4, 7][Math.floor(step / 5)]!, 3),
+              attack: 0.04,
+            },
+          );
+        break;
+      case 'hoover':
+        // three detuned saws that swoop down into the note (hard trance)
+        if (step === 0 || step === 8)
+          for (const cents of [-25, 0, 25])
+            this.tone(ctx, t, hz(g, chord[0]!, 2), len * 7, 'sawtooth', 0.05, {
+              from: hz(g, chord[0]!, 2) * 1.5,
+              cents,
+              filter: 2400,
+              wet: true,
+            });
+        break;
+      case 'harp':
+        // plucked arpeggio up the chord, in 8ths
+        if (step % 2 === 0)
+          this.tone(
+            ctx,
+            t,
+            hz(g, chord[(step / 2) % chord.length]!, 2 + (step >= 8 ? 1 : 0)),
+            len * 6,
+            'triangle',
+            0.07,
+            {
+              wet: true,
+            },
+          );
+        break;
+      case 'fanfare': {
+        // a brassy call: root, fifth, octave
+        const at = [0, 3, 4, 6, 8, 12].indexOf(step);
+        if (at >= 0)
+          this.tone(
+            ctx,
+            t,
+            hz(g, chord[0]! + [0, 4, 7, 4, 5, 4][at]!, 2),
+            len * (at === 3 ? 2 : 1.6),
+            'square',
+            0.06,
+            {
+              filter: 2200,
+              vibrato: 5,
+              wet: true,
+            },
+          );
+        break;
+      }
+      case 'chant':
+        // a held "aah" on root and fifth (monks)
+        if (step === 0)
+          for (const d of [chord[0]!, chord[0]! + 4])
+            this.tone(ctx, t, hz(g, d, 1), len * 15, 'sawtooth', 0.06, {
+              formant: true,
+              attack: 0.4,
+              wet: true,
+            });
+        break;
+      case 'bleep':
+        // short futuristic blips
+        if (this.bar.hats[step] && step % 3 === 0)
+          this.tone(ctx, t, hz(g, chord[step % chord.length]!, 4), len * 0.5, 'sine', 0.05);
+        break;
       case 'flute':
         if (step === 0 || step === 10)
           this.tone(ctx, t, hz(g, chord[0]! + (step ? 2 : 4), 3), len * 6, 'sine', 0.08, {
@@ -384,6 +485,75 @@ export class Remix {
           });
         break;
     }
+  }
+
+  /** EDM and hard trance: two bars of build-up (snare roll, riser), then the drop. */
+  private buildStep(ctx: AudioContext, step: number, t: number, len: number): void {
+    const bar = this.barCount % 8;
+    if (bar === 6 || bar === 7) {
+      const k = (bar - 6 + step / 16) / 2; // 0 → 1 across the build
+      if (bar === 7 || step % 2 === 0) this.noise(ctx, t, 0.06, 'bandpass', 1800, 0.12 + 0.35 * k);
+      if (step % 4 === 0) this.noise(ctx, t, len * 4, 'bandpass', 600 + 5000 * k, 0.05 + 0.1 * k);
+    }
+    if (bar === 0 && step === 0) this.noise(ctx, t, 1.6, 'highpass', 5000, 0.25); // crash on the drop
+  }
+
+  /**
+   * Vocals: the clip's words through the browser's speech voice in the genre's style, and
+   * chops of snapshots that sounded like speech. None while a story chapter is on.
+   */
+  private vocalStep(
+    ctx: AudioContext,
+    style: VocalStyle,
+    step: number,
+    t: number,
+    len: number,
+  ): void {
+    if (style === 'none' || this.game.chapter()) return;
+    const d = DELIVERY[style];
+    if (step === 0 && this.barCount % d.every === 0) this.speak(ctx, style, t);
+    const voice = this.voiceBank.pick();
+    if (!voice) return;
+    const chopAt =
+      style === 'stutter'
+        ? [12, 13, 14]
+        : style === 'chant'
+          ? [0]
+          : style === 'rap'
+            ? [6, 14]
+            : [8];
+    if (chopAt.includes(step)) {
+      const src = ctx.createBufferSource();
+      src.buffer = voice;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1200;
+      f.Q.value = 0.7;
+      const hold = style === 'chant' ? len * 12 : style === 'stutter' ? len * 0.8 : len * 2;
+      const env = this.env(ctx, t, style === 'whisper' ? 0.3 : 0.6, hold);
+      if (this.send && style === 'chant') env.connect(this.send);
+      src.connect(f).connect(env);
+      // stutters restart from the same spot; others from somewhere in the snapshot
+      const offset = style === 'stutter' ? 0.1 : Math.random() * Math.max(0, voice.duration - hold);
+      src.playbackRate.value = style === 'chant' ? 0.75 : 1;
+      src.start(t, offset, hold + 0.02);
+    }
+  }
+
+  /** Say the next hook word, timed to land on the beat. */
+  private speak(ctx: AudioContext, style: Exclude<VocalStyle, 'none'>, t: number): void {
+    const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
+    if (!synth || synth.pending || synth.speaking) return;
+    const words = this.words();
+    const phrase = words[this.wordIndex++ % words.length] ?? 'burger';
+    const d = DELIVERY[style];
+    const u = new SpeechSynthesisUtterance(perform(phrase, style));
+    u.rate = d.rate;
+    u.pitch = d.pitch;
+    u.volume = d.volume;
+    const voice = synth.getVoices().find((v) => v.lang.startsWith('en'));
+    if (voice) u.voice = voice;
+    setTimeout(() => synth.speak(u), Math.max(0, (t - ctx.currentTime) * 1000));
   }
 
   /** One synth note. */
@@ -402,13 +572,40 @@ export class Remix {
       vibrato?: number;
       breath?: boolean;
       wet?: boolean;
+      /** Fixed detune in cents (supersaws, hoovers). */
+      cents?: number;
+      /** Formant filtering ("aah"). */
+      formant?: boolean | undefined;
+      /** Glide to this frequency (portamento). */
+      glide?: number;
+      /** Start from this frequency and swoop into the note. */
+      from?: number;
     } = {},
   ): void {
     const osc = ctx.createOscillator();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.setValueAtTime(o.from ?? freq, t);
+    if (o.from) osc.frequency.exponentialRampToValueAtTime(freq, t + 0.12);
+    if (o.glide) osc.frequency.exponentialRampToValueAtTime(o.glide, t + Math.min(length, 0.25));
     if (o.detune) osc.detune.setValueAtTime((Math.random() * 2 - 1) * o.detune, t);
+    if (o.cents) osc.detune.setValueAtTime(o.cents, t);
     let node: AudioNode = osc;
+    if (o.formant) {
+      // two vowel formants mixed: roughly "aah"
+      const mix = ctx.createGain();
+      for (const [f, q] of [
+        [730, 6],
+        [1090, 8],
+      ] as const) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = f;
+        bp.Q.value = q;
+        osc.connect(bp).connect(mix);
+      }
+      mix.gain.value = 3;
+      node = mix;
+    }
     if (o.vibrato) {
       const lfo = ctx.createOscillator();
       const depth = ctx.createGain();
@@ -464,11 +661,19 @@ export class Remix {
             ? [200, 60, 0.12]
             : kit === 'jazz'
               ? [110, 55, 0.2]
-              : [140, 45, 0.25];
+              : kit === 'hard'
+                ? [180, 42, 0.4]
+                : [140, 45, 0.25];
     if (kit === 'chip') o.type = 'square';
     o.frequency.setValueAtTime(from, t);
     o.frequency.exponentialRampToValueAtTime(to, t + len * 0.5);
-    o.connect(this.env(ctx, t, (kit === 'chip' ? 0.35 : 0.9) * vel, len));
+    const env = this.env(ctx, t, (kit === 'chip' ? 0.35 : 0.9) * vel, len);
+    o.connect(env);
+    if (kit === 'hard' && this.shaper) {
+      // the distorted hardstyle kick
+      env.disconnect();
+      env.connect(this.shaper);
+    }
     if (kit === 'taiko') this.noise(ctx, t, 0.08, 'lowpass', 400, 0.5 * vel);
     o.start(t);
     o.stop(t + len + 0.01);

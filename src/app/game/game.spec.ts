@@ -3,6 +3,8 @@ import { CLIP_COOLDOWN_MS, Game } from './game';
 import { UPGRADES, comboWindow, goldenChance, multiplier, pointsFor, upgradeCost } from './rules';
 
 describe('burger game rules', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('multiplies with the combo, up to ×6', () => {
     expect(multiplier(1)).toBe(1);
     expect(multiplier(6)).toBe(1.5);
@@ -69,6 +71,7 @@ describe('burger game', () => {
   });
 
   it('sells upgrades and skins, only when affordable', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // no critical hits
     const g = game();
     g.toggle();
     g.toggle();

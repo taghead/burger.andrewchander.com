@@ -15,6 +15,16 @@ describe('art styles and music genres', () => {
     expect(styleFor('Toy Story', 'grill').art).toBe('model');
     expect(styleFor('Okami', 'dungeon').art).toBe('ink');
     expect(styleFor('Cowboy Bebop', 'cockpit')).toEqual({ art: 'anime', genre: 'jazz' });
+    expect(styleFor('Persona 4', 'desk').genre).toBe('acidjazz');
+    expect(styleFor('The Legend of Zelda', 'dungeon').genre).toBe('adventure');
+    expect(styleFor('The Legend of Zelda: Twilight Princess', 'dungeon').genre).toBe('twilight');
+    expect(styleFor('Halo', 'cockpit').genre).toBe('monks');
+    expect(styleFor('Chainsaw Man', 'dungeon').genre).toBe('altmetal');
+    expect(styleFor('Gears of War', 'dungeon').genre).toBe('groovemetal');
+    expect(styleFor('Jet Set Radio', 'drive').genre).toBe('hiphopfunk');
+    expect(styleFor('Grand Theft Auto: San Andreas', 'drive').genre).toBe('gfunk');
+    expect(styleFor('Rez', 'cockpit').genre).toBe('edm');
+    expect(styleFor('Dance Dance Revolution', 'desk').genre).toBe('hardstyle');
     expect(styleFor('Spider-Man: Into the Spider-Verse', 'drive').art).toBe('comic');
   });
 

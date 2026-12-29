@@ -152,6 +152,7 @@ The Legend of Zelda|"It's dangerous to go alone", rupees, pots|u|💎|Ancient Sh
 Ocarina of Time|a boy, a fairy, a time-travelling song|u|🎶|Temple of Time Kitchen|Hey! Listen! (Order up.)
 Breath of the Wild|wake up, climb everything, cook|u|🍳|Cooking Pot Camp|You made: Hearty Burger.
 Majora's Mask|three days before the moon falls|u|🌕|Clock Town Kitchen|Dawn of the first burger. 72 hours remain.
+The Legend of Zelda: Twilight Princess|a hero who turns into a wolf, a realm of twilight|u|🐺|Twilight Realm Kitchen|Listen! The twilight is hungry.
 The Elder Scrolls V: Skyrim|cheese wheels, an arrow to the knee|u|🧀|Mead Hall Kitchen|I used to eat salad. Then I took a burger to the knee.
 Oblivion|gates of fire, a cheerful guard|u|🔥|Imperial City Tavern|Stop right there, criminal burger!
 Morrowind|cliff racers, a strange island|u|🍄|Mushroom Tower Kitchen|N'wah, where's my burger?

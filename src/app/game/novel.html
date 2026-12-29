@@ -69,8 +69,12 @@
           violence, never shown. No gore.
         </p>
         <div class="row">
-          <button type="button" (click)="game.setHorror('on')">Continue</button>
-          <button type="button" (click)="game.setHorror('off')">Keep it light</button>
+          <button type="button" [attr.aria-disabled]="!armed()" (click)="act($event, onContinue)">
+            Continue
+          </button>
+          <button type="button" [attr.aria-disabled]="!armed()" (click)="act($event, onLight)">
+            Keep it light
+          </button>
         </div>
       </div>
     } @else {
@@ -90,7 +94,13 @@
           <p class="aim">Pick a truth bullet and shoot the weak point:</p>
           <div class="bullets">
             @for (b of t.bullets; track b) {
-              <button type="button" (click)="shoot(t, b)">🔫 {{ b }}</button>
+              <button
+                type="button"
+                [attr.aria-disabled]="!armed()"
+                (click)="act($event, shooter(b))"
+              >
+                🔫 {{ b }}
+              </button>
             }
           </div>
           @if (missed(); as m) {
@@ -139,9 +149,15 @@
       }
 
       @if (choosing()) {
-        <div class="choices">
+        <div class="choices" [class.armed]="armed()" role="group" aria-label="Choose">
           @for (ch of c.choices; track ch.label) {
-            <button type="button" (click)="choose(ch)">{{ ch.label }}</button>
+            <button
+              type="button"
+              [attr.aria-disabled]="!armed()"
+              (click)="act($event, chooser(ch))"
+            >
+              {{ ch.label }}
+            </button>
           }
         </div>
       }

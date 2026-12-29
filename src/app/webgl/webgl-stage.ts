@@ -13,6 +13,7 @@ import { DOCUMENT } from '@angular/common';
 import { Game } from '../game/game';
 import { burgerMesh, glDepth, glPlan, scatter } from './depth';
 import { ART_INDEX, Art, OUTLINED } from '../game/art';
+import { BW_TONES, Tone, nextTone } from './tones';
 
 const MAX_BURGERS = 27;
 const MAX_SPRITES = 33;
@@ -318,11 +319,25 @@ export class WebglStage {
         else if (d > 0 && !this.frame) this.loop();
       });
     });
+    let tone: Tone = 'silver';
+    let toneTimer: ReturnType<typeof setTimeout> | undefined;
+    const drift = () => {
+      tone = nextTone(tone);
+      root.style.setProperty('--bw-filter', BW_TONES[tone]);
+      toneTimer = setTimeout(drift, 6000 + Math.random() * 3000);
+    };
+    inject(DestroyRef).onDestroy(() => clearTimeout(toneTimer));
     effect(() => {
       const art = this.art();
       const n = this.game.scene()?.n ?? 0;
       if (n > 1) root.dataset['art'] = art;
       else delete root.dataset['art'];
+      // Black-and-white stages drift between tones (not with reduced motion).
+      clearTimeout(toneTimer);
+      root.style.setProperty('--bw-filter', BW_TONES.silver);
+      tone = 'silver';
+      if (n > 1 && (art === 'noir' || art === 'ink') && !this.still)
+        toneTimer = setTimeout(drift, 4000);
       if (this.still) untracked(() => this.draw());
     });
     effect(() => {

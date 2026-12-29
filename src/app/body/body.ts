@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   linkedSignal,
+  effect,
   signal,
 } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -17,6 +18,7 @@ import { Sound } from '../effects/sound.service';
 import { Hud } from '../hud/hud';
 import { Game } from '../game/game';
 import { Remix } from '../remix/remix';
+import { VideoMix } from './video-mix';
 import { AD_REFS, logReference } from '../references';
 import { ShuffleBag } from '../shuffle-bag';
 import { embedUrl } from '../videos';
@@ -41,6 +43,11 @@ interface PileWindow {
   imports: [ArchivedPlayer, CommercialBreak],
   templateUrl: './body.html',
   styleUrl: './body.sass',
+  host: {
+    '(document:keydown)': 'onKeyDown($event)',
+    '(document:keyup)': 'onKeyUp($event)',
+    '(window:blur)': 'stopHold()',
+  },
 })
 export class Body {
   private readonly sanitizer = inject(DomSanitizer);
@@ -52,6 +59,8 @@ export class Body {
   protected readonly pileup = inject(PileUp);
   protected readonly game = inject(Game);
   private readonly remix = inject(Remix);
+  /** Video volume, cutscene mute and mood-based speed for every player. */
+  protected readonly mix = inject(VideoMix);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Clips popped out by pile-up, oldest first. */
@@ -114,6 +123,11 @@ export class Body {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stopTick());
+    // The remix sings words from the clip that's playing.
+    effect(() => {
+      const p = this.current()[0];
+      this.remix.setWords([p?.title, p?.source?.title, p?.source?.channel, p?.source?.notes]);
+    });
     // Preview an ad: add ?ad=big-dill (or mega-stack, midnight…) to the address.
     const wanted = new URLSearchParams(location.search).get('ad');
     const preview = ADS.find((a) => a.id === wanted);
@@ -121,6 +135,51 @@ export class Body {
       this.ad.set(preview);
       this.remaining.set(BREAK_SECONDS);
     }
+  }
+
+  /** Holding Space presses Consume about 12 times a second. */
+  protected readonly holding = signal(false);
+  private holdTimer: ReturnType<typeof setInterval> | null = null;
+
+  /** Space held anywhere that isn't typing, a player, a dialog or the story. */
+  private canHold(e: KeyboardEvent): boolean {
+    if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const t = e.target as HTMLElement | null;
+    if (
+      t?.closest(
+        'input, textarea, select, [contenteditable], .retro, [role="dialog"], [role="alertdialog"]',
+      )
+    )
+      return false;
+    if (t?.closest('button') && !t.closest('button.consume')) return false;
+    return !this.storyOpen();
+  }
+
+  private storyOpen(): boolean {
+    return this.game.chapter() !== null || this.game.stage() === 'story';
+  }
+
+  protected onKeyDown(e: KeyboardEvent): void {
+    if (!this.canHold(e)) return;
+    e.preventDefault(); // no page scroll, no native button click
+    if (this.holdTimer) return; // key repeat: already holding
+    this.holding.set(true);
+    this.consumeAnother();
+    this.holdTimer = setInterval(() => {
+      // a chapter or the story opened: let go (a fresh press reads the story)
+      if (this.storyOpen()) return this.stopHold();
+      this.consumeAnother();
+    }, 85);
+  }
+
+  protected onKeyUp(e: KeyboardEvent): void {
+    if (e.code === 'Space') this.stopHold();
+  }
+
+  protected stopHold(): void {
+    if (this.holdTimer) clearInterval(this.holdTimer);
+    this.holdTimer = null;
+    this.holding.set(false);
   }
 
   protected consumeAnother(): void {

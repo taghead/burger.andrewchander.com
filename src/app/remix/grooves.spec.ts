@@ -1,5 +1,5 @@
 import { GENRE_NAMES, Genre } from '../game/art';
-import { GROOVES, chordFor, degree, grooveBpm, hz, sampleRate } from './grooves';
+import { GROOVES, chordFor, degree, grooveBpm, hz, patternsFor, sampleRate } from './grooves';
 
 describe('grooves', () => {
   it('has a well-formed groove for every genre', () => {
@@ -11,7 +11,25 @@ describe('grooves', () => {
       expect(g.chords).toMatch(/^[xl.]+$/);
       expect(g.bpm[0]).toBeLessThanOrEqual(g.bpm[1]);
       expect(g.progression.length).toBeGreaterThan(0);
+      for (const p of Object.values(g.alt ?? {})) expect(p).toHaveLength(16);
     }
+  });
+
+  it('has the newer genres with their signatures', () => {
+    expect(GROOVES.edm.builds && GROOVES.edm.supersaw).toBe(true);
+    expect(GROOVES.hardstyle.kit).toBe('hard');
+    expect(GROOVES.hardstyle.bpm[0]).toBeGreaterThan(145);
+    expect(GROOVES.gfunk.lead).toBe('whine');
+    expect(GROOVES.gfunk.vocal).toBe('rap');
+    expect(GROOVES.hiphopfunk.vocal).toBe('stutter');
+    expect(GROOVES.monks.formant).toBe(true);
+    expect(GROOVES.adventure.lead).toBe('fanfare');
+    expect(GROOVES.twilight.lead).toBe('harp');
+    expect(GROOVES.acidjazz.sevenths).toBe(true);
+    // alt-metal lurches into half-time on every other pair of bars
+    expect(patternsFor(GROOVES.altmetal, 0).kick).toBe('x'.repeat(16));
+    expect(patternsFor(GROOVES.altmetal, 2).kick).not.toBe('x'.repeat(16));
+    expect(patternsFor(GROOVES.house, 2)).toBe(GROOVES.house);
   });
 
   it('sounds like its genre on paper', () => {

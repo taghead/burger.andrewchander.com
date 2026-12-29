@@ -7,6 +7,7 @@
  *   chords 'x' a stab, 'l' a long chord (held to the next one), '.' rest
  */
 import { Genre } from '../game/art';
+import { VocalStyle } from './lyrics';
 
 export const SCALES = {
   minor: [0, 2, 3, 5, 7, 8, 10],
@@ -21,8 +22,19 @@ export const SCALES = {
   minorPent: [0, 3, 5, 7, 10],
 } as const;
 
-export type Kit = '808' | 'acoustic' | 'chip' | 'taiko' | 'timpani' | 'jazz' | 'none';
-export type Lead = 'arp' | 'melody' | 'whistle' | 'flute' | 'none';
+export type Kit = '808' | 'acoustic' | 'chip' | 'taiko' | 'timpani' | 'jazz' | 'hard' | 'none';
+export type Lead =
+  | 'arp'
+  | 'melody'
+  | 'whistle'
+  | 'flute'
+  | 'whine'
+  | 'hoover'
+  | 'harp'
+  | 'fanfare'
+  | 'chant'
+  | 'bleep'
+  | 'none';
 export type SampleFx = 'none' | 'crush' | 'lowpass' | 'distort' | 'reverse' | 'tape';
 
 export interface Groove {
@@ -58,6 +70,16 @@ export interface Groove {
   space: number;
   /** What happens to slices of the sampled clips. */
   sampleFx: SampleFx;
+  /** How the vocals are delivered (see lyrics.ts). */
+  vocal: VocalStyle;
+  /** Patterns swapped in for every other pair of bars (lurches, half-time breaks). */
+  alt?: Partial<Pick<Groove, 'kick' | 'snare' | 'hat' | 'bass' | 'chords'>>;
+  /** Chords as three detuned saws. */
+  supersaw?: boolean;
+  /** Formant ("aah") filtering on chords: choirs and chants. */
+  formant?: boolean;
+  /** Eight-bar build-ups and drops (risers, snare rolls, a crash). */
+  builds?: boolean;
 }
 
 const base: Groove = {
@@ -82,12 +104,14 @@ const base: Groove = {
   crackle: false,
   space: 0.15,
   sampleFx: 'none',
+  vocal: 'sing',
 };
 
-export const GROOVES: Record<Genre, Groove> = {
+const CORE = {
   house: { ...base },
   eurobeat: {
     ...base,
+    vocal: 'sing',
     bpm: [152, 168],
     hat: 'x.x.x.x.x.x.x.x.',
     bass: '0o0o0o0o0o0o0o0o',
@@ -98,6 +122,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   chiptune: {
     ...base,
+    vocal: 'stutter',
     bpm: [140, 172],
     kick: 'x.......x.x.....',
     snare: '....x.......x...',
@@ -116,6 +141,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   jazz: {
     ...base,
+    vocal: 'sing',
     bpm: [116, 160],
     swing: 0.33,
     kick: 'o...............',
@@ -135,6 +161,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   synthwave: {
     ...base,
+    vocal: 'whisper',
     bpm: [96, 116],
     kick: 'x.......x.......',
     snare: '....x.......x...',
@@ -150,6 +177,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   metal: {
     ...base,
+    vocal: 'shout',
     bpm: [168, 200],
     kick: 'xxxxxxxxxxxxxxxx',
     snare: '....x.......x...',
@@ -166,6 +194,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   choir: {
     ...base,
+    vocal: 'chant',
     bpm: [72, 92],
     kick: 'x.....x.........',
     snare: '................',
@@ -183,6 +212,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   lofi: {
     ...base,
+    vocal: 'whisper',
     bpm: [72, 90],
     swing: 0.22,
     kick: 'x......x..x.....',
@@ -203,6 +233,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   ragtime: {
     ...base,
+    vocal: 'sing',
     bpm: [176, 200],
     swing: 0.15,
     kick: 'x.......x.......',
@@ -223,6 +254,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   western: {
     ...base,
+    vocal: 'whisper',
     bpm: [92, 112],
     kick: 'x..x..x.x..x..x.',
     snare: '............x...',
@@ -240,6 +272,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   horror: {
     ...base,
+    vocal: 'whisper',
     bpm: [60, 76],
     kick: 'x...............',
     snare: '................',
@@ -256,6 +289,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   taiko: {
     ...base,
+    vocal: 'shout',
     bpm: [104, 132],
     kick: 'x..x..x.x.x...x.',
     snare: '................',
@@ -272,6 +306,7 @@ export const GROOVES: Record<Genre, Groove> = {
   },
   rock: {
     ...base,
+    vocal: 'shout',
     bpm: [160, 182],
     kick: 'x.....x.x.......',
     snare: '....x.......x...',
@@ -287,7 +322,216 @@ export const GROOVES: Record<Genre, Groove> = {
     space: 0.2,
     sampleFx: 'distort',
   },
-};
+} satisfies Partial<Record<Genre, Groove>>;
+
+const EXTRA = {
+  acidjazz: {
+    ...base,
+    bpm: [118, 132],
+    swing: 0.12,
+    kick: 'x.....x...x.....',
+    snare: '....x.......x..o',
+    hat: 'xoxoxoxoxoxoxoxo',
+    bass: '0.o..0.o0..o.0o.',
+    chords: '...x..x....x..x.',
+    scale: SCALES.dorian,
+    progression: [0, 3, 1, 4],
+    bassWave: 'sawtooth',
+    chordWave: 'triangle',
+    sevenths: true,
+    lead: 'melody',
+    kit: 'jazz',
+    root: 55,
+    space: 0.25,
+    sampleFx: 'tape',
+    vocal: 'sing',
+  },
+  adventure: {
+    ...base,
+    bpm: [112, 132],
+    kick: 'x.......x.......',
+    snare: 'x.xxx.x.x.xxx.x.',
+    hat: '................',
+    bass: '0...4...0...4...',
+    chords: 'x.......x.......',
+    scale: SCALES.major,
+    progression: [0, 5, 3, 4],
+    bassWave: 'triangle',
+    chordWave: 'sawtooth',
+    lead: 'fanfare',
+    kit: 'acoustic',
+    root: 55,
+    space: 0.45,
+    sampleFx: 'lowpass',
+    vocal: 'shout',
+  },
+  twilight: {
+    ...base,
+    bpm: [76, 92],
+    kick: 'x.........x.....',
+    snare: '................',
+    hat: '................',
+    bass: '0.......0.......',
+    chords: 'l...............',
+    scale: SCALES.harmonicMinor,
+    progression: [0, 5, 6, 4],
+    chordWave: 'sawtooth',
+    lead: 'harp',
+    kit: 'timpani',
+    pad: true,
+    root: 41,
+    space: 0.75,
+    sampleFx: 'reverse',
+    vocal: 'whisper',
+  },
+  monks: {
+    ...base,
+    bpm: [84, 100],
+    kick: 'x...............',
+    snare: '................',
+    hat: '................',
+    bass: '0...............',
+    chords: 'l...............',
+    scale: SCALES.dorian,
+    progression: [0, 0, 3, 4],
+    chordWave: 'sawtooth',
+    formant: true,
+    lead: 'chant',
+    kit: 'taiko',
+    root: 49,
+    space: 0.85,
+    sampleFx: 'lowpass',
+    vocal: 'chant',
+    // the chant, then the drums come in on the other bars
+    alt: {
+      kick: 'x..x..x.x.x...x.',
+      snare: '....x.......x...',
+      hat: 'x.x.x.x.x.x.x.x.',
+      bass: '0.0.0.0.0.0.0.0.',
+    },
+  },
+  altmetal: {
+    ...base,
+    bpm: [176, 200],
+    kick: 'xxxxxxxxxxxxxxxx',
+    snare: '....x.......x...',
+    hat: 'x.x.x.x.x.x.x.x.',
+    bass: '0101010101010101',
+    chords: '................',
+    scale: SCALES.phrygianDominant,
+    progression: [0, 1, 0, 4],
+    kit: 'acoustic',
+    dist: true,
+    root: 41,
+    space: 0.15,
+    sampleFx: 'distort',
+    vocal: 'shout',
+    // lurch: a sudden half-time stop-start section every other pair of bars
+    alt: {
+      kick: 'x.......x..x....',
+      snare: '........x.......',
+      hat: 'x...x...x...x...',
+      bass: '0.......4..1....',
+    },
+  },
+  groovemetal: {
+    ...base,
+    bpm: [112, 126],
+    kick: 'x.xx.x..x.xx.x..',
+    snare: '....x.......x...',
+    hat: 'x.x.x.x.x.x.x.x.',
+    bass: '0.00.0..0.00.0..',
+    chords: '................',
+    scale: SCALES.minorPent,
+    progression: [0, 0, 2, 1],
+    kit: 'hard',
+    dist: true,
+    root: 41,
+    space: 0.1,
+    sampleFx: 'distort',
+    vocal: 'shout',
+  },
+  hiphopfunk: {
+    ...base,
+    bpm: [96, 106],
+    kick: 'x..x..x...x..x..',
+    snare: '....x..o....x...',
+    hat: 'x.xxx.x.x.xxx.xx',
+    bass: '0..0..0...3..0..',
+    chords: '................',
+    scale: SCALES.minorPent,
+    progression: [0, 0, 3, 2],
+    bassWave: 'sine',
+    lead: 'bleep',
+    kit: '808',
+    root: 41,
+    space: 0.15,
+    sampleFx: 'reverse',
+    vocal: 'stutter',
+  },
+  gfunk: {
+    ...base,
+    bpm: [88, 96],
+    swing: 0.18,
+    kick: 'x......x..x.....',
+    snare: '....x.......x...',
+    hat: 'x.x.x.x.x.x.x.x.',
+    bass: '0.....0.2...0...',
+    chords: 'l.......l.......',
+    scale: SCALES.minor,
+    progression: [0, 3, 0, 3],
+    bassWave: 'sine',
+    chordWave: 'triangle',
+    sevenths: true,
+    lead: 'whine',
+    kit: '808',
+    root: 43.65,
+    space: 0.2,
+    sampleFx: 'tape',
+    vocal: 'rap',
+  },
+  edm: {
+    ...base,
+    bpm: [126, 130],
+    kick: 'x...x...x...x...',
+    snare: '....x.......x...',
+    hat: '..x...x...x...x.',
+    bass: '..0...0...0...0.',
+    chords: '..x...x...x...x.',
+    progression: [0, 5, 3, 4],
+    supersaw: true,
+    builds: true,
+    lead: 'arp',
+    root: 49,
+    space: 0.35,
+    sampleFx: 'lowpass',
+    vocal: 'shout',
+  },
+  hardstyle: {
+    ...base,
+    bpm: [148, 160],
+    kick: 'x...x...x...x...',
+    snare: '....x.......x...',
+    hat: '..x...x...x...x.',
+    bass: '..o...o...o...o.',
+    chords: '................',
+    progression: [0, 0, 5, 4],
+    lead: 'hoover',
+    kit: 'hard',
+    builds: true,
+    root: 49,
+    space: 0.3,
+    sampleFx: 'crush',
+    vocal: 'shout',
+  },
+} satisfies Partial<Record<Genre, Groove>>;
+
+export const GROOVES: Record<Genre, Groove> = { ...CORE, ...EXTRA };
+
+/** The patterns for bar b (with the groove's variation every other pair of bars). */
+export function patternsFor(g: Groove, bar: number): Groove {
+  return g.alt && Math.floor(bar / 2) % 2 === 1 ? { ...g, ...g.alt } : g;
+}
 
 /** BPM for a groove at this combo. */
 export function grooveBpm(g: Groove, combo: number): number {

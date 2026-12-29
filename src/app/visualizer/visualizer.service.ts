@@ -103,7 +103,10 @@ export class Visualizer {
     const m = this.current;
     if (!this.tap || !this.tapData || !m || m.paused || !m.isConnected) return null;
     this.tap.getFloatTimeDomainData(this.tapData);
-    return this.tapData.slice();
+    const out = this.tapData.slice();
+    // The element's own volume is turned down (VideoMix): undo that for the sample.
+    if (m.volume > 0.02 && m.volume < 1) for (let k = 0; k < out.length; k++) out[k]! /= m.volume;
+    return out;
   }
 
   /** The current sound levels, or null when nothing local is playing. */

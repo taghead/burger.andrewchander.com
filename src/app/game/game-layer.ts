@@ -16,6 +16,9 @@ import { CHAPTERS } from './story';
 import { Remix } from '../remix/remix';
 import { logReference } from '../references';
 import { ART_NAMES, GENRE_NAMES } from './art';
+import { VideoMix } from '../body/video-mix';
+import { Sound } from '../effects/sound.service';
+import { RARITY_ORDER } from './events';
 
 /**
  * The burger game on screen: the score panel, the shop, golden burgers, news
@@ -53,6 +56,22 @@ export class GameLayer {
     this.nodded.add(what);
     logReference(`Anime nod: ${what}`, note, { work: 'anime and manga visual shorthand', note });
   }
+  protected readonly mix = inject(VideoMix);
+  private readonly sound = inject(Sound);
+  /** Every reference that can drop a card (the generated stages). */
+  protected readonly totalCards = new Set(LEVELS.slice(5).map((l) => l.ref.work)).size;
+  private readonly motifs = new Map(LEVELS.map((l) => [l.ref.work, l.motif || '🍔']));
+  /** Collected cards, rarest first. */
+  protected readonly cardList = computed(() =>
+    Object.entries(this.game.cards())
+      .map(([work, c]) => ({ work, ...c, motif: this.motifs.get(work) ?? '🍔' }))
+      .sort(
+        (a, b) =>
+          RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity) ||
+          a.work.localeCompare(b.work),
+      ),
+  );
+  protected readonly shinyCount = computed(() => this.cardList().filter((c) => c.shiny).length);
   protected readonly zodiac = zodiac;
   protected readonly artNames = ART_NAMES;
   protected readonly genreNames = GENRE_NAMES;
@@ -75,6 +94,27 @@ export class GameLayer {
   private storyTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    // Critical hits shake the player a little.
+    effect(() => {
+      if (!this.game.crit()) return;
+      const frame = document.querySelector('app-body .screen-frame');
+      frame?.classList.remove('crit-shake');
+      void (frame as HTMLElement | null)?.offsetWidth;
+      frame?.classList.add('crit-shake');
+    });
+    // The announcer says it out loud (with sounds on).
+    effect(() => {
+      const c = this.game.call();
+      if (!c || !this.sound.enabled() || typeof speechSynthesis === 'undefined') return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(c.text);
+      u.rate = 1.05;
+      u.pitch = 0.4;
+      u.volume = 0.8;
+      speechSynthesis.speak(u);
+    });
+    // FEVER: a class on the page for the rainbow frame.
+    effect(() => document.documentElement.classList.toggle('fever', this.game.fever()));
     // Anime nods: a sweat drop when a big combo breaks; log each nod the first time.
     let lastCombo = 0;
     let sweatTimer: ReturnType<typeof setTimeout> | undefined;

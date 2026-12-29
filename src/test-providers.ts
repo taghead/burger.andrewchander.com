@@ -8,3 +8,13 @@ import { PLAYLIST_URL } from './app/clips';
  */
 const testProviders: Provider[] = [{ provide: PLAYLIST_URL, useValue: null }];
 export default testProviders;
+
+// Every test starts with clean storage, so one spec's saved game can't leak into the next.
+if (typeof beforeEach === 'function')
+  beforeEach(() => {
+    try {
+      localStorage.clear();
+    } catch {
+      /* no storage */
+    }
+  });

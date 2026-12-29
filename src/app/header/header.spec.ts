@@ -3,10 +3,19 @@ import { provideRouter } from '@angular/router';
 import { Header } from './header';
 
 async function render() {
+  localStorage.removeItem('burger.game.v1'); // no game in progress: the plain menu button
   TestBed.configureTestingModule({ providers: [provideRouter([])] });
   const fixture = TestBed.createComponent(Header);
   await fixture.whenStable();
   return { fixture, el: fixture.nativeElement as HTMLElement };
+}
+
+async function render2() {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const fixture = TestBed.createComponent(Header);
+  await fixture.whenStable();
+  localStorage.removeItem('burger.game.v1');
+  return fixture.nativeElement as HTMLElement;
 }
 
 describe('Header', () => {
@@ -33,5 +42,15 @@ describe('Header', () => {
     fixture.componentInstance.menuToggle.subscribe(spy);
     el.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click();
     expect(spy).toHaveBeenCalledOnce();
+  });
+
+  it('turns the menu button into Settings late in the game', async () => {
+    const { fixture, el } = await render();
+    localStorage.setItem('burger.game.v1', JSON.stringify({ stage: 'play', xp: 1e9 }));
+    TestBed.resetTestingModule();
+    const late = await render2();
+    expect(late.querySelector('button[aria-label="Open settings"]')).not.toBeNull();
+    fixture.destroy();
+    void el;
   });
 });

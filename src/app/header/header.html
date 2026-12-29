@@ -1,7 +1,13 @@
 <header>
   <mat-toolbar>
-    <button mat-icon-button type="button" aria-label="Open menu" (click)="menuToggle.emit()">
-      <app-icon name="menu" />
+    <button
+      mat-icon-button
+      type="button"
+      class="menu-button"
+      [attr.aria-label]="ui.settings() ? 'Open settings' : 'Open menu'"
+      (click)="menuToggle.emit()"
+    >
+      <app-icon [name]="ui.settings() ? 'settings' : 'menu'" />
     </button>
 
     <a class="brand" routerLink="/">

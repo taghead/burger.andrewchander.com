@@ -7,6 +7,7 @@ import { Game } from './game/game';
 import { GameLayer } from './game/game-layer';
 import { Scene } from './game/scene';
 import { WebglStage } from './webgl/webgl-stage';
+import { UiFade } from './ui-fade';
 import { Novel } from './game/novel';
 import { Remix } from './remix/remix';
 import { Sound } from './effects/sound.service';
@@ -39,6 +40,7 @@ import { VisualizerBackground } from './visualizer/visualizer-background';
   styleUrl: './app.sass',
 })
 export class App {
+  protected readonly ui = inject(UiFade);
   protected readonly sound = inject(Sound);
   protected readonly ads = inject(AdBreaks);
   protected readonly hud = inject(Hud);

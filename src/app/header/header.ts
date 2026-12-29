@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink } from '@angular/router';
 import { Icon } from '../icon/icon';
+import { UiFade } from '../ui-fade';
 
 /**
  * The public header has no sign-in button: admins go to /login directly, which
@@ -17,6 +18,7 @@ import { Icon } from '../icon/icon';
 })
 export class Header {
   readonly menuToggle = output<void>();
+  protected readonly ui = inject(UiFade);
 
   protected readonly titleSubText = 'Consume the borgor';
   /** Whatever domain this copy of the site is served from. */

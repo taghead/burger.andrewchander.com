@@ -12,7 +12,7 @@
   <mat-drawer #drawer mode="over">
     <nav class="menu-blade" aria-label="Secret menu">
       <span class="blade-edge" aria-hidden="true"></span>
-      <h2>secret menu</h2>
+      <h2>{{ ui.settings() ? 'settings' : 'secret menu' }}</h2>
       <button class="blade-item" type="button" (click)="drawer.close()">
         <app-icon name="home" /> homepage
       </button>
@@ -70,6 +70,17 @@
         <app-icon name="volume_up" /> remix music
         <small>{{ remix.enabled() ? 'on' : 'off' }}</small>
       </button>
+      @if (ui.footer() < 1) {
+        <button
+          class="blade-item"
+          type="button"
+          [attr.aria-pressed]="ui.creditsOpen()"
+          (click)="ui.creditsOpen.set(!ui.creditsOpen())"
+        >
+          <app-icon name="info" /> credits & attribution
+          <small>{{ ui.creditsOpen() ? 'shown' : 'hidden' }}</small>
+        </button>
+      }
       @for (item of comingSoon; track item.label) {
         <button class="blade-item" type="button" disabled>
           <app-icon [name]="item.icon" /> {{ item.label }} <small>soon</small>

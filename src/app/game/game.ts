@@ -18,6 +18,25 @@ import { ART_NAMES, GENRE_NAMES } from './art';
 import { LEVELS, Level, levelById, levelFor, ritualTier, zodiac } from './levels';
 import { CHAPTERS, Chapter, chapterForLevel } from './story';
 import { logReference } from '../references';
+import {
+  CARD_CHANCE,
+  CRIT_CHANCE,
+  CRIT_MULT,
+  Challenge,
+  FEVER_MS,
+  RARITY_ORDER,
+  RARITY_VALUE,
+  Rarity,
+  announcement,
+  boxPrize,
+  feverAt,
+  makeChallenge,
+  onBeat,
+  rollRarity,
+  rollShiny,
+  stageEvent,
+} from './events';
+import { GROOVES, grooveBpm } from '../remix/grooves';
 
 const KEY = 'burger.game.v1';
 /** While spamming, the clip changes at most this often (YouTube players are heavy). */
@@ -43,9 +62,30 @@ interface Saved {
   chapters: string[];
   /** The dark turn: not asked yet, opted in, or kept light. */
   horror: 'ask' | 'on' | 'off';
+  /** Reference cards collected, by work. */
+  cards: Record<string, Card>;
+}
+
+export interface Card {
+  count: number;
+  rarity: Rarity;
+  shiny: boolean;
+}
+
+/** A card being revealed. */
+export interface CardDrop {
+  id: number;
+  work: string;
+  note: string;
+  motif: string;
+  rarity: Rarity;
+  shiny: boolean;
+  duplicate: boolean;
+  bucks: number;
 }
 
 const FRESH: Saved = {
+  cards: {},
   stage: 'intro1',
   best: 0,
   bucks: 0,
@@ -69,6 +109,7 @@ function load(): Saved {
       levels: { ...FRESH.levels, ...(raw.levels ?? {}) },
       skins: Array.isArray(raw.skins) ? raw.skins : ['classic'],
       chapters: Array.isArray(raw.chapters) ? raw.chapters : [],
+      cards: raw.cards && typeof raw.cards === 'object' ? raw.cards : {},
     };
   } catch {
     return structuredClone(FRESH);
@@ -167,6 +208,19 @@ export class Game {
   readonly powers = signal<Partial<Record<PowerUp, number>>>({});
   /** A golden burger floating somewhere, if any (viewport %). */
   readonly golden = signal<{ id: number; x: number; y: number } | null>(null);
+  /** The stage event in progress (boss, rush, rhythm, rain, double, mystery). */
+  readonly challenge = signal<Challenge | null>(null);
+  /** FEVER until this time (ms). */
+  readonly feverUntil = signal(0);
+  /** The announcer's latest call. */
+  readonly call = signal<{ id: number; text: string } | null>(null);
+  /** A card flipping in. */
+  readonly cardDrop = signal<CardDrop | null>(null);
+  /** The last critical hit (for the shake). */
+  readonly crit = signal(0);
+  readonly cards = computed(() => this.saved().cards);
+  private lastEventEnd = 0;
+  private dropId = 0;
   /** "+12" pop-ups by the button. */
   readonly pops = signal<{ id: number; text: string; dx: number }[]>([]);
   /** The last thing that happened, for the toast (power-up, new best…). */
@@ -243,7 +297,19 @@ export class Game {
     if (!holding) this.endRun();
     const combo = holding ? this.combo() + 1 : 1;
     this.combo.set(combo);
-    const points = pointsFor(combo, levels.spatula, this.powered('frenzy', now));
+    // FEVER at a 50 combo (and every 100 after), and the announcer.
+    if (feverAt(combo)) this.startFever(now);
+    const shout = announcement(combo);
+    if (shout) this.call.set({ id: now, text: shout });
+    const ch = this.challenge();
+    const isCrit = Math.random() < CRIT_CHANCE;
+    const boost =
+      (now < this.feverUntil() ? 2 : 1) *
+      (ch?.kind === 'double' && !ch.result ? 2 : 1) *
+      (isCrit ? CRIT_MULT : 1);
+    const points = pointsFor(combo, levels.spatula, this.powered('frenzy', now)) * boost;
+    if (isCrit) this.crit.set(now);
+    if (ch && !ch.result) this.challengePress(ch, now, isCrit);
     this.score.update((v) => v + points);
     const before = this.level();
     this.update((s) => ({
@@ -255,12 +321,157 @@ export class Game {
     this.pressTick.update((n) => n + 1);
     const after = this.level();
     if (after.n > before.n) this.reachLevel(after, before.n);
-    this.pop(`+${points}`);
+    this.pop(isCrit ? `CRIT +${points}!` : `+${points}`);
     if (!this.golden() && Math.random() < goldenChance(levels.magnet)) this.spawnGolden();
 
     const changeClip = now - this.lastChange >= CLIP_COOLDOWN_MS;
     if (changeClip) this.lastChange = now;
     return { changeClip, allowAd: changeClip && since >= AD_QUIET_MS, points };
+  }
+
+  // ---------- stage events, cards, fever ----------
+
+  readonly fever = computed(() => this.feverUntil() > 0);
+
+  private startFever(now: number): void {
+    this.feverUntil.set(now + FEVER_MS);
+    setTimeout(() => {
+      if (Date.now() >= this.feverUntil()) this.feverUntil.set(0);
+    }, FEVER_MS + 50);
+  }
+
+  /** A stage may start an event (not over another, nor right after one, nor over the story). */
+  private maybeEvent(level: Level, now: number): void {
+    const kind = stageEvent(level.n);
+    if (!kind || this.challenge() || now - this.lastEventEnd < 3000 || this.chapter()) return;
+    // not over a chapter that's about to play
+    const ch = chapterForLevel(level.n);
+    if (ch && !this.saved().chapters.includes(ch.id) && !(ch.act >= 3 && this.horror() === 'off'))
+      return;
+    const c = makeChallenge(kind, level.n, now, {
+      bpm: grooveBpm(GROOVES[level.genre], 0),
+      face: level.motif || '🍔',
+      name: `${level.name} Guardian`,
+    });
+    this.challenge.set(c);
+    logReference(`Event: ${c.title}`, c.blurb, level.ref);
+    if (kind === 'rain')
+      for (let k = 0; k < 5; k++) setTimeout(() => this.spawnGolden(), 300 + k * 1200);
+    setTimeout(() => {
+      const cur = this.challenge();
+      if (cur && cur.startedAt === c.startedAt && !cur.result)
+        this.endChallenge(cur, c.goal === 0 ? 'won' : 'lost');
+    }, c.endsAt - now);
+  }
+
+  private challengePress(c: Challenge, now: number, isCrit: boolean): void {
+    if (now > c.endsAt) return;
+    let progress = c.progress;
+    if (c.kind === 'rush') progress++;
+    else if (c.kind === 'boss') progress += isCrit ? 3 : 1;
+    else if (c.kind === 'rhythm' && onBeat(c, now)) {
+      progress++;
+      this.pop('♪ on beat!');
+    }
+    if (progress === c.progress) return;
+    const next = { ...c, progress };
+    this.challenge.set(next);
+    if (c.goal > 0 && progress >= c.goal) this.endChallenge(next, 'won');
+  }
+
+  private endChallenge(c: Challenge, result: 'won' | 'lost'): void {
+    if (c.result) return;
+    this.challenge.set({ ...c, result });
+    this.lastEventEnd = Date.now();
+    if (result === 'won' && c.goal > 0) {
+      const bucks = Math.round(
+        (c.kind === 'boss' ? 150 : 40) + c.n * (c.kind === 'boss' ? 1.5 : 0.4),
+      );
+      this.update((s) => ({ ...s, bucks: s.bucks + bucks }));
+      this.flash(
+        c.kind === 'boss'
+          ? `💥 Boss beaten! +${bucks} Bun Bucks`
+          : `✅ ${c.title} cleared! +${bucks} Bun Bucks`,
+      );
+      this.dropCard(levelFor(this.saved().xp), c.kind === 'boss' ? 2 : 1);
+    } else if (result === 'lost') {
+      this.flash(
+        c.kind === 'boss' ? '🏃 The boss got away… next time.' : `⌛ ${c.title}: so close!`,
+      );
+    }
+    setTimeout(
+      () => this.challenge.update((x) => (x === null || x.startedAt === c.startedAt ? null : x)),
+      1800,
+    );
+  }
+
+  /** Open mystery box i (0–2). */
+  openBox(i: number, random = Math.random): void {
+    const c = this.challenge();
+    if (!c || c.kind !== 'mystery' || c.result) return;
+    const prize = boxPrize(random);
+    const level = levelFor(this.saved().xp);
+    void i;
+    switch (prize) {
+      case 'bucks': {
+        const b = 100 + level.n;
+        this.update((s) => ({ ...s, bucks: s.bucks + b }));
+        this.flash(`🎁 ${b} Bun Bucks!`);
+        break;
+      }
+      case 'card':
+        this.dropCard(level, 1);
+        break;
+      case 'fever':
+        this.startFever(Date.now());
+        this.call.set({ id: Date.now(), text: 'FEVER!' });
+        break;
+      case 'rain':
+        for (let k = 0; k < 4; k++) setTimeout(() => this.spawnGolden(), 200 + k * 1000);
+        this.flash('🎁 Golden rain!');
+        break;
+      case 'pickle':
+        this.flash('🎁 …a single pickle. 🥒');
+    }
+    this.challenge.set({ ...c, progress: 1, result: 'won' });
+    this.lastEventEnd = Date.now();
+    setTimeout(() => this.challenge.update((x) => (x?.startedAt === c.startedAt ? null : x)), 1200);
+  }
+
+  /** A reference card for this stage (rarer from events and bosses). */
+  dropCard(level: Level, boost: 0 | 1 | 2 = 0, random = Math.random): CardDrop {
+    const rarity = rollRarity(random, boost);
+    const shiny = rollShiny(random);
+    const work = level.ref.work;
+    const had = this.saved().cards[work];
+    const better = !had || RARITY_ORDER.indexOf(rarity) > RARITY_ORDER.indexOf(had.rarity);
+    const bucks = had ? RARITY_VALUE[rarity] : 0;
+    this.update((s) => ({
+      ...s,
+      bucks: s.bucks + bucks,
+      cards: {
+        ...s.cards,
+        [work]: {
+          count: (had?.count ?? 0) + 1,
+          rarity: better ? rarity : had!.rarity,
+          shiny: (had?.shiny ?? false) || shiny,
+        },
+      },
+    }));
+    const drop: CardDrop = {
+      id: ++this.dropId,
+      work,
+      note: level.ref.note,
+      motif: level.motif || '🍔',
+      rarity,
+      shiny,
+      duplicate: !!had,
+      bucks,
+    };
+    this.cardDrop.set(drop);
+    setTimeout(() => this.cardDrop.update((d) => (d?.id === drop.id ? null : d)), 2600);
+    logReference(`Card: ${work} (${shiny ? 'shiny ' : ''}${rarity})`, level.ref.note, level.ref);
+    return drop;
   }
 
   /** The combo dropped: the run's score may be a new best. */
@@ -285,6 +496,9 @@ export class Game {
     if (level.n > from) {
       this.moments.push(...crewMoments(from, level.n, this.horror() === 'on'));
       this.showMoment();
+      setTimeout(() => this.maybeEvent(level, Date.now()), ms + 300);
+      if (level.n > 5 && !this.cardDrop() && Math.random() < CARD_CHANCE)
+        setTimeout(() => this.dropCard(level), 500);
     }
     logReference(
       `Stage ${level.n}: ${level.name} (${zodiac(level.n).label} · art: ${ART_NAMES[level.art]} · music: ${GENRE_NAMES[level.genre]})`,
