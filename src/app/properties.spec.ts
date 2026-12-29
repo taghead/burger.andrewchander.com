@@ -112,7 +112,7 @@ describe('properties: playlist', () => {
         const url = new URL(embedUrl(id));
         expect(url.origin).toBe(EMBED_ORIGIN);
         expect(url.pathname).toBe(`/embed/${id}`);
-        expect(url.searchParams.get('playlist')).toBe(id);
+        expect(url.searchParams.get('loop')).toBeNull();
       }),
       RUNS,
     );

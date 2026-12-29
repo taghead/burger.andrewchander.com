@@ -61,22 +61,33 @@ app-root:empty::before
 // ---- Start-up: the page assembles after the intro (see boot-intro.ts) ----
 // While the intro plays, the page waits out of sight; then each piece flies in.
 html.burger-intro
-  app-header, .main > *, app-footer
+  app-header, .main > *, app-footer, app-game-layer, app-hud, app-scene, app-webgl-stage
     opacity: 0
 
+// After the intro the page assembles itself, piece by piece.
 html.burger-assemble
+  app-scene, app-webgl-stage
+    animation: burger-fade 0.9s ease-out both
   app-header
     animation: burger-drop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both
   .main > h1
     animation: burger-zoom 0.7s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1.3) both
-  .main > .player, .main > app-archived-player
-    animation: burger-flip 0.8s 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) both
   .main > .now-playing
-    animation: burger-rise 0.6s 0.45s ease-out both
-  .main > .consume
-    animation: burger-pop 0.6s 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both
+    animation: burger-rise 0.6s 0.3s ease-out both
+  .main > .screen-frame
+    animation: burger-flip 0.8s 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) both
+  .main > .consume-dock
+    animation: burger-pop 0.6s 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) both
+  app-game-layer
+    animation: burger-fade 0.6s 0.45s ease-out both
+  app-hud
+    animation: burger-fade 0.6s 0.65s ease-out both
   app-footer
     animation: burger-rise 0.6s 0.7s ease-out both
+
+@keyframes burger-fade
+  from
+    opacity: 0
 
 @keyframes burger-drop
   from

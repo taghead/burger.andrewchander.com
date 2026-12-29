@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { Game } from './game';
+import { SIGNS } from './levels';
 
 /**
  * The level's POV scene behind the page: a backdrop and props that react to every
@@ -23,14 +24,28 @@ export class Scene {
   protected readonly key = computed(() => (this.tick() * 7) % 36);
   protected readonly keys = Array.from({ length: 36 }, (_, i) => i);
   protected readonly patties = [0, 1, 2, 3, 4];
+  protected readonly hooks = [0, 1, 2, 3, 4, 5, 6, 7];
+  protected readonly three = [0, 1, 2];
+  protected readonly six = [0, 1, 2, 3, 4, 5];
+  protected readonly nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  protected readonly glyphs = SIGNS;
+  protected sin(i: number): number {
+    return Math.sin((i * Math.PI) / 6);
+  }
+  protected cos(i: number): number {
+    return Math.cos((i * Math.PI) / 6);
+  }
   protected readonly sync = computed(() => Math.min(99.9, 40 + this.tick() * 0.7).toFixed(1));
 
   constructor() {
     effect(() => {
-      const id = this.game.scene()?.id;
+      const id = this.game.scene()?.base;
+      const act = this.game.act();
       const root = document.documentElement;
       if (id) root.dataset['scene'] = id;
       else delete root.dataset['scene'];
+      if (act >= 2) root.dataset['act'] = String(act);
+      else delete root.dataset['act'];
     });
   }
 }

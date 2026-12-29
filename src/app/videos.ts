@@ -33,13 +33,16 @@ export function embedUrl(id: string): string {
   }
   const params = new URLSearchParams({
     autoplay: '1',
-    loop: '1',
-    playlist: id, // required for loop=1 on a single video
+    // no loop: a clip plays once and stops; the next one is a press away
     rel: '0',
     iv_load_policy: '3',
     cc_load_policy: '1',
     playsinline: '1',
+    // lets the remix turn embeds down (volume commands via postMessage)
+    enablejsapi: '1',
   });
+  if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol))
+    params.set('origin', location.origin);
   return `${EMBED_ORIGIN}/embed/${id}?${params.toString()}`;
 }
 

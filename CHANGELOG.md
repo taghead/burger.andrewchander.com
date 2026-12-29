@@ -12,6 +12,54 @@ authored as "Claude". The idea, the look and the original code are human-made.
 
 ## 2.5.0 — 2026-12-28 (AI-assisted)
 
+**A smoother start-up**
+- The intro is redrawn at full resolution: smooth tapered ribbons sweep in from the first
+  frame, tighten into a spinning ring, a proper burger springs out of the core, then a
+  shockwave, sparks and a white flash hand over to the page.
+- The page assembles again (the fly-ins had stopped matching the layout): header, title,
+  player, button, score panel, scene and footer each arrive in turn.
+
+**Every stage in its reference's art style and music genre**
+- Each reference has an art style (3D CG, cel-shaded anime, cartoon, 1930s rubber-hose,
+  8-bit pixel, PS1 low-poly, ink brush, black-and-white film, comic halftone, neon
+  synthwave, watercolour) and a music genre (house, eurobeat, chiptune, jazz, synthwave,
+  metal, choir, lo-fi, ragtime, spaghetti western, horror, taiko, anime rock). Genre-level
+  only: no artwork, characters or melodies are copied.
+- The WebGL burgers render in the style (cel bands and ink outlines, halftone dots,
+  hatching, low-res pixels, PS1 vertex wobble, neon rims…), and the page takes it on
+  gently at first: grain and vignette, halftone, scanlines, paper, sepia, colour filters.
+- The remix plays in the genre: its drums, bass line, chords, lead, scale, swing and
+  tempo, with the sampled clips pitched into key and crushed, filtered, distorted or
+  reversed to match. It changes on the next bar when the stage does. The panel shows both.
+- Fix: the WebGL stage's shaders failed to link on some GPUs (int precision).
+
+**The site turns into WebGL, friends along the way, anime nods**
+- As the stages climb, the site slowly becomes a WebGL 2D/3D hybrid (raw WebGL2, no
+  library): the stage's motif as flat 2D sprites from stage 6, then perspective creeps in, a
+  synthwave grid floor and horizon (around stage 30), 3D burgers flying through (from about
+  stage 50, up to 27), and a tunnel with the player itself tilting into 3D space (stage
+  250+; fully 3D by 600). Off with no WebGL2; a still frame with reduced motion; paused
+  while the tab is hidden.
+- Friends: Pip, Mira, Nori, Ketch, Sesame and Tomas join your crew along the way. Bonds
+  grow in threes (3, 33, 111, 333, 666 stages together), five hearts each with a memory.
+  With the dark chapters on, some are reassigned to the night shift (an empty spot and a
+  note, nothing shown), and you find them again in the last chapters.
+- Anime nods: manga speed lines on a hot combo, JoJo's menacing ゴゴゴ by golden burgers and
+  "To Be Continued ⟸" after each chapter, eyecatch cards for milestone stages, shoujo
+  sparkles for friend moments, a sweat drop when a big combo breaks. Logged once each.
+
+**1000 stages, a class trial and a ritual**
+- 1000 short stages: the five hand-made scenes, then 995 generated ones, every stage a new
+  reference (about 420: films from the IMDb Top 250, the most-cited best games, the
+  MyAnimeList top chart, the reading list), in zodiac decans of three, with a quick stage
+  clear, a motif burst, and big banners on milestones. The shop jumps to any stage reached.
+- The story goes on (stages 33 to 1000): being a cog in the machine, told through RAIN
+  CODE-style mystery labyrinths and Danganronpa-style class trials (shoot the weak point with
+  the right truth bullet). An implied ritual gathers in the background in threes. Never
+  graphic; only with the dark chapters chosen.
+- YouTube clips no longer loop: each plays once and stops until the next press.
+- Fix: choosing an answer in a chapter could restart it.
+
 **The look is back (with extras)**
 - The 2021 look returns: the dark fast-food doodle wallpaper (redrawn for this site), the
   see-through header and panels, blue-grey with a peach serif "Burger Time?", and the round
@@ -59,6 +107,14 @@ authored as "Claude". The idea, the look and the original code are human-made.
   home, the desk at 3 a.m., the dungeon, the cockpit), each with its own scene, press reaction
   and video frames (thought clouds, road signs, desktop windows, system windows, hex panels).
   Level-up banner, XP bar, and a scene picker in the shop.
+- **The story:** five visual-novel chapters (typed dialogue, portraits, choices, clues) that
+  drift from cheerful into psychological horror, never graphic. The art follows: buns vanish,
+  burgers become meat, a factory creeps in, colours drain to monochrome. A content note asks
+  before the dark turn (*Keep it light* opts out); *Wake up* brings the burgers back.
+- The README is now a short setup guide; the full guide moved to `docs/guide.md`.
+- **Remix:** after 30 presses the videos fade down and become music: perpetual sampling of
+  local clips into a capped bank (silence skipped, oldest dropped), chopped by a beat
+  sequencer that follows the combo. Embeds are turned down via the player API.
 - **Pile-up mode:** each press pops the playing clip out into its own window, still playing;
   fast presses pile them on top of each other. Up to six at once (three on a phone).
 - Karmatic extras: moments, captions, commercials, mascot lines and meetings remember what

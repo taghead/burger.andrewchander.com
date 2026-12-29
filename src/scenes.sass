@@ -126,3 +126,35 @@ html[data-scene='cockpit']
     background: #2a1404 !important
     color: #ff9d3c !important
     font-family: 'Courier New', monospace !important
+
+// The story's turn: the burger slowly stops being a burger.
+html[data-act] app-mascot .bun, html[data-act] app-mascot .seed, html[data-act] app-mascot .cheese
+  display: none
+html[data-act='4'] app-mascot .blush
+  display: none
+
+// ---------- WebGL: as the stages climb, the player tilts into the 3D scene ----------
+html[data-gl] app-body .screen-frame
+  transform: perspective(1100px) rotateX(calc(var(--gl-page, 0) * 9deg)) rotateY(calc(var(--gl-page, 0) * var(--gl-tilt, 0) * -10deg)) translateZ(calc(var(--gl-page, 0) * 20px))
+  transition: transform 0.4s ease-out
+  box-shadow: 0 calc(var(--gl-page, 0) * 40px) calc(var(--gl-page, 0) * 60px) rgba(0, 0, 0, 0.55)
+@media (prefers-reduced-motion: reduce)
+  html[data-gl] app-body .screen-frame
+    transition: none
+
+// ---------- art styles (from each stage's reference) ----------
+html[data-art='noir'], html[data-art='ink']
+  app-scene .scene, app-visualizer-background, app-webgl-stage canvas, app-body .screen-frame
+    filter: grayscale(1) contrast(1.25)
+html[data-art='rubberhose']
+  app-scene .scene, app-visualizer-background, app-webgl-stage canvas
+    filter: sepia(0.85) contrast(1.15) brightness(0.95)
+html[data-art='watercolor']
+  app-scene .scene, app-visualizer-background
+    filter: hue-rotate(var(--stage-hue, 0deg)) saturate(0.7) brightness(1.08)
+html[data-art='comic']
+  app-scene .scene
+    filter: hue-rotate(var(--stage-hue, 0deg)) saturate(1.5) contrast(1.15)
+html[data-art='neon']
+  app-scene .scene
+    filter: hue-rotate(var(--stage-hue, 0deg)) saturate(1.4) brightness(0.85)

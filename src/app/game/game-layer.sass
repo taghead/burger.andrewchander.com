@@ -36,6 +36,9 @@
   .power
     color: #ffab91
     font-weight: 700
+  .remix
+    color: #ce93d8
+    font-size: 0.75rem
   .lvl
     color: #ffd54f
     font-weight: 700
@@ -366,4 +369,283 @@
 
 @media (prefers-reduced-motion: reduce)
   .golden, .news, .frame, .big, .btn, .level-up
+    animation: none
+
+// ---------- every stage: a quick clear and a burst of its motif ----------
+.panel .style
+  margin: 0
+  color: #80cbc4
+  font: 600 0.72rem Roboto, sans-serif
+.level-up .sign, .panel .sign
+  margin: 0
+  color: #b39ddb
+  font: 600 0.75rem Roboto, sans-serif
+  letter-spacing: 0.04em
+.stage-clear
+  position: fixed
+  left: 50%
+  top: 24%
+  z-index: 9002
+  translate: -50% 0
+  max-width: 92vw
+  padding: 0.5rem 1.2rem
+  border-radius: 999px
+  background: rgba(0, 0, 0, 0.85)
+  box-shadow: 0 0 0 2px #ffd54f, 0 0 24px rgba(255, 193, 7, 0.45)
+  color: #fff
+  text-align: center
+  animation: level-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both, level-out 0.3s ease-in 1.1s both
+  p
+    margin: 0
+    font: 600 0.95rem Roboto, sans-serif
+  b
+    color: #ffd54f
+    font-family: Impact, 'Arial Black', sans-serif
+    letter-spacing: 0.06em
+  .tag
+    color: #e0e0e0
+    font-size: 0.8rem
+.burst
+  position: fixed
+  left: 50%
+  top: 40%
+  z-index: 9001
+  pointer-events: none
+  span
+    position: absolute
+    font-size: 1.8rem
+    animation: burst 1s ease-out both
+  @for $i from 0 through 8
+    .b#{$i}
+      rotate: $i * 40deg
+@keyframes burst
+  from
+    transform: translateY(0) scale(0.4)
+    opacity: 1
+  to
+    transform: translateY(-28vh) scale(1.2)
+    opacity: 0
+.jump
+  display: flex
+  gap: 0.5rem
+  align-items: center
+  flex-wrap: wrap
+  margin-bottom: 0.6rem
+  input
+    width: 6rem
+    padding: 0.3rem 0.4rem
+    border-radius: 6px
+    border: 1px solid #888
+    font: inherit
+@media (prefers-reduced-motion: reduce)
+  .burst
+    display: none
+  .stage-clear
+    animation: none
+
+// ---------- the crew ----------
+.sr-only
+  position: absolute
+  width: 1px
+  height: 1px
+  overflow: hidden
+  clip-path: inset(50%)
+  white-space: nowrap
+.crew
+  display: flex
+  flex-wrap: wrap
+  gap: 0.3rem
+  margin: 0.5rem 0 0
+  padding: 0
+  list-style: none
+.friend
+  position: relative
+  display: grid
+  place-items: center
+  width: 2rem
+  height: 2rem
+  border-radius: 50%
+  background: rgba(255, 255, 255, 0.12)
+  font-size: 1.2rem
+  .face
+    animation: friend-bob 2.4s ease-in-out infinite
+  @for $i from 1 through 6
+    &:nth-child(#{$i}) .face
+      animation-delay: $i * -0.4s
+  &.away
+    opacity: 0.45
+    filter: grayscale(1)
+  &.bounce .face
+    animation: chibi-hop 0.5s ease-out 3
+  // the anime sweat drop
+  &.sweat::after
+    content: ''
+    position: absolute
+    right: -2px
+    top: -4px
+    width: 8px
+    height: 12px
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%
+    background: #8fd3ff
+    box-shadow: inset -2px -2px 0 rgba(255, 255, 255, 0.6)
+    animation: sweat 1.6s ease-in both
+@keyframes friend-bob
+  50%
+    transform: translateY(-2px)
+@keyframes chibi-hop
+  40%
+    transform: translateY(-8px) scale(1.15, 0.9)
+@keyframes sweat
+  from
+    transform: translateY(-4px)
+    opacity: 0
+  20%
+    opacity: 1
+  to
+    transform: translateY(10px)
+    opacity: 0
+
+.friend-moment
+  position: fixed
+  left: 12px
+  top: 340px
+  z-index: 9003
+  display: flex
+  gap: 0.6rem
+  align-items: flex-start
+  width: min(340px, calc(100vw - 24px))
+  padding: 0.7rem 0.9rem
+  border-radius: 14px
+  background: rgba(255, 248, 240, 0.96)
+  color: #3a2418
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45)
+  animation: level-in 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both, level-out 0.4s ease-in 4.8s both
+  .face
+    font-size: 2rem
+    line-height: 1
+  p
+    margin: 0
+    font: 0.92rem/1.35 Georgia, serif
+  b
+    color: #8a2a12
+  small
+    margin-left: 0.3rem
+    color: #6d4c41
+    font: 600 0.78rem Roboto, sans-serif
+  .hearts
+    color: #d81b60
+    letter-spacing: 0.1em
+  .msg
+    display: block
+    margin-top: 0.2rem
+    font: 0.92rem/1.35 Georgia, serif
+  &.away
+    background: rgba(24, 16, 20, 0.95)
+    color: #e8dcd0
+    b
+      color: #ffab91
+    small
+      color: #bcaaa4
+// shoujo kira-kira sparkles
+.kira i
+  position: absolute
+  width: 14px
+  height: 14px
+  background: #ffd54f
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%)
+  animation: kira 1.8s ease-in-out infinite
+  &:nth-child(1)
+    right: 10px
+    top: -6px
+  &:nth-child(2)
+    right: -6px
+    top: 30%
+    animation-delay: -0.6s
+    background: #f8bbd0
+  &:nth-child(3)
+    left: -6px
+    bottom: -4px
+    animation-delay: -1.2s
+@keyframes kira
+  0%, 100%
+    transform: scale(0.4) rotate(0)
+    opacity: 0.3
+  50%
+    transform: scale(1) rotate(45deg)
+    opacity: 1
+
+// manga speed lines (slow drift, no flashing)
+.speed-lines
+  position: fixed
+  inset: -10%
+  z-index: 5
+  pointer-events: none
+  background: repeating-conic-gradient(from 0deg at 50% 60%, rgba(255, 255, 255, 0.09) 0deg 0.6deg, transparent 0.6deg 7deg)
+  mask-image: radial-gradient(circle at 50% 60%, transparent 22%, #000 60%)
+  animation: speed 6s linear infinite
+@keyframes speed
+  to
+    rotate: 7deg
+
+// JoJo: menacing ゴゴゴ
+.menacing
+  position: fixed
+  z-index: 9001
+  margin: -1.6rem 0 0 3.2rem
+  display: flex
+  gap: 2px
+  pointer-events: none
+  i
+    color: #b388ff
+    font: 900 1.1rem 'Noto Sans JP', 'Hiragino Sans', sans-serif
+    font-style: normal
+    -webkit-text-stroke: 1px #311b92
+    animation: menace 1.2s ease-in-out infinite
+    &:nth-child(2)
+      animation-delay: -0.4s
+      translate: 0 10px
+    &:nth-child(3)
+      animation-delay: -0.8s
+      translate: 0 20px
+@keyframes menace
+  50%
+    transform: translateY(-4px) skewX(-8deg)
+
+// JoJo: To Be Continued
+.to-be-continued
+  position: fixed
+  left: 1rem
+  bottom: 5.5rem
+  z-index: 9004
+  margin: 0
+  padding: 0.35rem 1rem 0.35rem 0.6rem
+  background: #f3e3a8
+  color: #3a2f12
+  font: italic 900 1.1rem Impact, 'Arial Black', sans-serif
+  letter-spacing: 0.04em
+  clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%)
+  animation: tbc-in 0.5s ease-out both, level-out 0.4s ease-in 2.2s both
+  span
+    font-style: normal
+@keyframes tbc-in
+  from
+    translate: -120% 0
+
+// The big banner as a TV anime eyecatch: a slanted two-tone card
+.level-up.eyecatch
+  padding-top: 0
+  overflow: hidden
+  background: rgba(20, 12, 30, 0.96)
+  .big
+    margin: 0 -2rem 0.5rem
+    padding: 0.4rem 2rem 0.2rem
+    background: linear-gradient(100deg, #ffd54f 0 70%, #ff8a65 70% 74%, #ffd54f 74%)
+    color: #1a0f00
+
+@media (prefers-reduced-motion: reduce)
+  .friend .face, .friend.bounce .face, .kira i, .speed-lines, .menacing i, .friend.sweat::after
+    animation: none
+  .speed-lines
+    display: none
+  .friend-moment, .to-be-continued
     animation: none

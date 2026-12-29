@@ -1,9 +1,11 @@
 <app-visualizer-background />
 <app-scene />
+<app-webgl-stage />
 <app-boot-intro />
 <app-effects-layer />
 <app-hud />
 <app-game-layer />
+<app-novel />
 <app-header (menuToggle)="drawer.toggle()" />
 
 <mat-drawer-container [hasBackdrop]="true">
@@ -58,6 +60,15 @@
       >
         <app-icon name="trophy" /> burger game
         <small>{{ game.stage() !== 'off' ? 'on' : 'off' }}</small>
+      </button>
+      <button
+        class="blade-item"
+        type="button"
+        [attr.aria-pressed]="remix.enabled()"
+        (click)="remix.toggle()"
+      >
+        <app-icon name="volume_up" /> remix music
+        <small>{{ remix.enabled() ? 'on' : 'off' }}</small>
       </button>
       @for (item of comingSoon; track item.label) {
         <button class="blade-item" type="button" disabled>

@@ -16,7 +16,11 @@ describe('embedUrl', () => {
     const url = new URL(embedUrl('toZW65rksYY'));
     expect(url.origin).toBe(EMBED_ORIGIN);
     expect(url.pathname).toBe('/embed/toZW65rksYY');
-    expect(url.searchParams.get('playlist')).toBe('toZW65rksYY');
+    // plays once and stops: no loop
+    expect(url.searchParams.get('loop')).toBeNull();
+    expect(url.searchParams.get('playlist')).toBeNull();
+    // the remix can turn embeds down
+    expect(url.searchParams.get('enablejsapi')).toBe('1');
   });
 
   it('refuses anything that is not a video id', () => {

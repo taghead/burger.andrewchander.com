@@ -4,13 +4,15 @@
   <!-- Score panel -->
   <section class="panel" aria-label="Burger game score">
     @if (game.scene(); as here) {
-      <p class="lvl">LV {{ here.n }} · {{ here.name }}</p>
+      <p class="lvl">STAGE {{ here.n }}/1000 · {{ here.name }}</p>
+      <p class="sign">{{ zodiac(here.n).label }}</p>
+      <p class="style">🎨 {{ artNames[here.art] }} · 🎵 {{ genreNames[here.genre] }}</p>
     }
     @if (progress(game.xp()); as pr) {
       <div
         class="xp"
         role="progressbar"
-        [attr.aria-label]="'Progress to level ' + pr.next.n"
+        [attr.aria-label]="'Progress to stage ' + pr.next.n"
         aria-valuemin="0"
         aria-valuemax="100"
         [attr.aria-valuenow]="(pr.fraction * 100).toFixed(0)"
@@ -20,7 +22,7 @@
       </div>
       <p class="next">Next: {{ pr.next.name }} at {{ fmt(pr.next.unlockAt) }}</p>
     } @else {
-      <p class="next">All levels unlocked 🏆</p>
+      <p class="next">All 1000 stages cleared ⚙️</p>
     }
     <p class="score"><span class="label">Score</span> {{ fmt(game.score()) }}</p>
     <p class="combo" [class.hot]="game.combo() >= 6">
@@ -32,6 +34,12 @@
       {{ fmt(game.best() > game.score() ? game.best() : game.score()) }}
     </p>
     <p class="bucks"><span class="label">Bun Bucks</span> 💰 {{ fmt(game.bucks()) }}</p>
+    @if (remix.live()) {
+      <p class="remix">
+        🎛 Remix {{ (remix.level() * 100).toFixed(0) }}% · {{ remix.genreName() }} ·
+        {{ remix.samples() }} samples · {{ remix.tempo() }} BPM
+      </p>
+    }
     @if (game.powered('frenzy')) {
       <p class="power">🔥 Frenzy ×3</p>
     }
@@ -39,7 +47,67 @@
       <p class="power">🥫 Sauce Rush</p>
     }
     <button type="button" class="shop-button" (click)="shopOpen.set(true)">🛒 Shop</button>
+    @if (game.crew().length) {
+      <ul class="crew" aria-label="Your crew">
+        @for (c of game.crew(); track c.friend.id) {
+          <li
+            class="friend"
+            [class.away]="c.away"
+            [class.sweat]="sweat()"
+            [class.bounce]="game.friendMoment()?.friend?.id === c.friend.id"
+            [attr.title]="
+              c.away
+                ? c.friend.name + ': on the night shift'
+                : c.friend.name + ' ' + hearts(c.hearts)
+            "
+          >
+            <span class="face" aria-hidden="true">{{ c.away ? '🕯️' : c.friend.face }}</span>
+            <span class="sr-only"
+              >{{ c.friend.name }},
+              {{ c.away ? 'on the night shift' : c.hearts + ' of 5 hearts' }}</span
+            >
+          </li>
+        }
+      </ul>
+    }
   </section>
+
+  @if (game.friendMoment(); as m) {
+    @for (x of [m]; track x) {
+      <div class="friend-moment" [class]="'friend-moment ' + m.kind" role="status">
+        <span class="face" aria-hidden="true">{{ m.kind === 'away' ? '🕯️' : m.friend.face }}</span>
+        <p>
+          <b>{{ m.friend.name }}</b>
+          @switch (m.kind) {
+            @case ('join') {
+              <small>joined your crew!</small>
+            }
+            @case ('heart') {
+              <small class="hearts">{{ hearts(m.hearts) }}</small>
+            }
+            @case ('away') {
+              <small>was reassigned to the night shift</small>
+            }
+          }
+          <span class="msg">{{ m.text }}</span>
+        </p>
+        @if (m.kind !== 'away') {
+          <span class="kira" aria-hidden="true"><i></i><i></i><i></i></span>
+        }
+      </div>
+    }
+  }
+
+  @if (speed()) {
+    <!-- Manga speed lines when the combo is hot -->
+    <div class="speed-lines" aria-hidden="true"></div>
+  }
+
+  @if (game.continued(); as n) {
+    @for (x of [n]; track x) {
+      <p class="to-be-continued" aria-hidden="true">To Be Continued <span>⟸</span></p>
+    }
+  }
 
   @if (game.golden(); as g) {
     <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
@@ -51,18 +119,39 @@
       aria-label="Golden burger: catch it for a power-up"
       (click)="game.catchGolden()"
     >
-      🍔
+      {{ game.icon() }}
     </button>
+    <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+    <span class="menacing" aria-hidden="true" [style.left.%]="g.x" [style.top.%]="g.y"
+      ><i>ゴ</i><i>ゴ</i><i>ゴ</i></span
+    >
   }
 
   @if (game.levelUp(); as up) {
     @for (x of [up.n]; track x) {
-      <div class="level-up" role="status">
-        <p class="big">LEVEL {{ up.n }}</p>
-        <p class="name">{{ up.name }}</p>
-        <p class="pov">{{ up.pov }}</p>
-        <p class="tag">{{ up.tagline }}</p>
-      </div>
+      @if (up.big) {
+        <div class="level-up eyecatch" role="status">
+          <p class="big">STAGE {{ up.n }}</p>
+          <p class="name">{{ up.name }}</p>
+          <p class="pov">{{ up.pov }}</p>
+          <p class="tag">{{ up.tagline }}</p>
+          <p class="sign">{{ zodiac(up.n).label }}</p>
+        </div>
+      } @else {
+        <div class="stage-clear" role="status">
+          <p>
+            <b>STAGE {{ up.n }}</b> {{ up.motif }} {{ up.name }}
+          </p>
+          <p class="tag">{{ up.tagline }}</p>
+        </div>
+      }
+      @if (up.motif) {
+        <div class="burst" aria-hidden="true">
+          @for (b of nine; track b) {
+            <span [class]="'b' + b">{{ up.motif }}</span>
+          }
+        </div>
+      }
     }
   }
 
@@ -111,15 +200,25 @@
       }
     </ul>
 
-    <h3>Scenes</h3>
+    <h3>Stages</h3>
+    <form class="jump" (submit)="jump($event)">
+      <label for="stage-jump">Jump to stage (1–{{ game.level().n }})</label>
+      <input
+        id="stage-jump"
+        type="number"
+        min="1"
+        [max]="game.level().n"
+        [value]="game.scene()?.n ?? 1"
+        #jumpEl
+      />
+      <button type="submit">Go</button>
+    </form>
     <ul class="items">
-      @for (l of levels; track l.id) {
+      @for (l of landmarks(); track l.id) {
         <li>
           <div>
-            <b>{{ l.n }}. {{ l.name }}</b>
-            <span class="effect"
-              >{{ l.pov }} · videos as {{ l.videos }}; a press {{ l.press }}</span
-            >
+            <b>{{ l.n }}. {{ l.motif }} {{ l.name }}</b>
+            <span class="effect">{{ l.pov }} · {{ l.ref.work }}</span>
           </div>
           @if (game.scene()?.id === l.id) {
             <span class="maxed">Here</span>
@@ -131,6 +230,32 @@
         </li>
       }
     </ul>
+
+    @if (game.chaptersSeen().length) {
+      <h3>Story</h3>
+      <ul class="items">
+        @for (c of chapters; track c.id) {
+          @if (game.chaptersSeen().includes(c.id)) {
+            <li>
+              <div>
+                <b>{{ c.n }}. {{ c.title }}</b>
+                @if (c.clue) {
+                  <span class="effect">Clue: {{ c.clue }}</span>
+                }
+              </div>
+              <button type="button" (click)="shopOpen.set(false); game.openChapter(c.id)">
+                Read
+              </button>
+            </li>
+          }
+        }
+      </ul>
+      @if (game.act() >= 2) {
+        <button type="button" class="reset" (click)="game.wakeUp()">
+          Wake up (back to burgers)
+        </button>
+      }
+    }
 
     <h3>Button skins</h3>
     <ul class="items">

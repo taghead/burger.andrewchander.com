@@ -13,7 +13,10 @@ import {
   pointsFor,
   upgradeCost,
 } from './rules';
-import { LEVELS, Level, SceneId, levelFor } from './levels';
+import { FriendMoment, crew, crewMoments } from './friends';
+import { ART_NAMES, GENRE_NAMES } from './art';
+import { LEVELS, Level, levelById, levelFor, ritualTier, zodiac } from './levels';
+import { CHAPTERS, Chapter, chapterForLevel } from './story';
 import { logReference } from '../references';
 
 const KEY = 'burger.game.v1';
@@ -35,7 +38,11 @@ interface Saved {
   /** Lifetime points: unlocks levels. */
   xp: number;
   /** The scene being played (any unlocked level). */
-  scene: SceneId;
+  scene: string;
+  /** Story chapters already seen. */
+  chapters: string[];
+  /** The dark turn: not asked yet, opted in, or kept light. */
+  horror: 'ask' | 'on' | 'off';
 }
 
 const FRESH: Saved = {
@@ -48,6 +55,8 @@ const FRESH: Saved = {
   presses: 0,
   xp: 0,
   scene: 'grill',
+  chapters: [],
+  horror: 'ask',
 };
 
 function load(): Saved {
@@ -59,6 +68,7 @@ function load(): Saved {
       ...raw,
       levels: { ...FRESH.levels, ...(raw.levels ?? {}) },
       skins: Array.isArray(raw.skins) ? raw.skins : ['classic'],
+      chapters: Array.isArray(raw.chapters) ? raw.chapters : [],
     };
   } catch {
     return structuredClone(FRESH);
@@ -92,12 +102,62 @@ export class Game {
   readonly level = computed(() => levelFor(this.xp()));
   /** The scene on screen (only while playing). */
   readonly scene = computed<Level | null>(() =>
-    this.playing() ? (LEVELS.find((l) => l.id === this.saved().scene) ?? LEVELS[0]!) : null,
+    this.playing() ? (levelById(this.saved().scene) ?? LEVELS[0]!) : null,
   );
   /** Bumped on every scoring press, so the scene can react. */
   readonly pressTick = signal(0);
   /** A level-up banner, while it shows. */
   readonly levelUp = signal<Level | null>(null);
+  /** The story chapter on screen (the visual novel), if any. */
+  readonly chapter = signal<Chapter | null>(null);
+  readonly chaptersSeen = computed(() => this.saved().chapters);
+  readonly horror = computed(() => this.saved().horror);
+  /**
+   * How far the story has turned (drives the art): 0 before any chapter, then the
+   * act of the latest chapter seen. Kept light (horror off) caps it at 1.
+   */
+  readonly act = computed(() => {
+    if (!this.playing()) return 0;
+    const seen = CHAPTERS.filter((c) => this.saved().chapters.includes(c.id));
+    const act = Math.max(0, ...seen.map((c) => c.act));
+    return this.horror() === 'off' ? Math.min(act, 1) : act;
+  });
+  /**
+   * The ritual in the background (0 none … 5 complete), by stages reached in threes.
+   * Only once the player has chosen to continue into the dark chapters.
+   */
+  readonly ritual = computed(() =>
+    this.playing() && this.horror() === 'on' ? ritualTier(this.level().n) : 0,
+  );
+  /** Friends met so far, their hearts, and who's on the night shift. */
+  readonly crew = computed(() =>
+    this.playing() ? crew(this.level().n, this.horror() === 'on') : [],
+  );
+  /** A friend moment on screen (joined, a new heart and memory, or reassigned). */
+  readonly friendMoment = signal<FriendMoment | null>(null);
+  /** "To Be Continued ⟸" after a chapter ends (a JoJo nod). */
+  readonly continued = signal(0);
+  private readonly moments: FriendMoment[] = [];
+  private momentTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private showMoment(): void {
+    if (this.momentTimer) return;
+    const m = this.moments.shift();
+    if (!m) return this.friendMoment.set(null);
+    this.friendMoment.set(m);
+    logReference(
+      `Friend: ${m.friend.name} (${m.kind === 'heart' ? `${'♥'.repeat(m.hearts)}` : m.kind})`,
+      m.text,
+      { work: 'an original friend', note: m.friend.who },
+    );
+    this.momentTimer = setTimeout(() => {
+      this.momentTimer = null;
+      this.showMoment();
+    }, 5200);
+  }
+
+  /** The burger, as the story sees it. */
+  readonly icon = computed(() => (this.act() >= 2 ? '🥩' : '🍔'));
 
   /** Presses so far in "click it 3 times". */
   readonly introCount = signal(0);
@@ -194,7 +254,7 @@ export class Game {
     }));
     this.pressTick.update((n) => n + 1);
     const after = this.level();
-    if (after.n > before.n) this.reachLevel(after);
+    if (after.n > before.n) this.reachLevel(after, before.n);
     this.pop(`+${points}`);
     if (!this.golden() && Math.random() < goldenChance(levels.magnet)) this.spawnGolden();
 
@@ -214,20 +274,85 @@ export class Game {
     this.combo.set(0);
   }
 
-  /** A new level: announce it and go there. */
-  private reachLevel(level: Level): void {
+  /** A new stage: announce it (a big banner for milestones) and go there. */
+  private reachLevel(level: Level, from = level.n - 1): void {
     this.update((s) => ({ ...s, scene: level.id }));
     this.levelUp.set(level);
-    setTimeout(() => this.levelUp.update((l) => (l === level ? null : l)), 3600);
-    logReference(`Level ${level.n}: ${level.name}`, level.tagline, level.ref);
+    const ms = level.big ? 3600 : 1400;
+    setTimeout(() => this.levelUp.update((l) => (l === level ? null : l)), ms);
+    // The story moves on after the banner (a chapter on any stage passed on the way).
+    for (let n = from + 1; n <= level.n; n++) this.queueChapter(chapterForLevel(n), ms + 200);
+    if (level.n > from) {
+      this.moments.push(...crewMoments(from, level.n, this.horror() === 'on'));
+      this.showMoment();
+    }
+    logReference(
+      `Stage ${level.n}: ${level.name} (${zodiac(level.n).label} · art: ${ART_NAMES[level.art]} · music: ${GENRE_NAMES[level.genre]})`,
+      level.tagline,
+      level.ref,
+    );
+  }
+
+  /** Opens a chapter now, or after the level-up banner. */
+  private queueChapter(c: Chapter | undefined, delay = 0): void {
+    if (!c || this.saved().chapters.includes(c.id)) return;
+    // Kept light: the dark chapters never come.
+    if (c.act >= 3 && this.horror() === 'off') return;
+    if (!this.pending.includes(c)) this.pending.push(c);
+    setTimeout(() => this.openPending(), delay);
+  }
+
+  /** Chapters waiting their turn (stages fly by; none is lost while another is open). */
+  private readonly pending: Chapter[] = [];
+
+  private openPending(): void {
+    if (this.chapter() || !this.playing()) return;
+    const c = this.pending.shift();
+    if (!c || this.saved().chapters.includes(c.id)) return;
+    if (c.act >= 3 && this.horror() === 'off') return this.openPending();
+    this.chapter.set(c);
+  }
+
+  /** Replays a chapter already seen (from the shop's Story list). */
+  openChapter(id: string): void {
+    const c = CHAPTERS.find((x) => x.id === id);
+    if (c && this.saved().chapters.includes(id)) this.chapter.set(c);
+  }
+
+  /** The chapter was read (or skipped). */
+  finishChapter(): void {
+    const c = this.chapter();
+    if (!c) return;
+    this.chapter.set(null);
+    this.continued.set(c.n);
+    setTimeout(() => this.continued.update((n) => (n === c.n ? 0 : n)), 2600);
+    if (!this.saved().chapters.includes(c.id))
+      this.update((s) => ({ ...s, chapters: [...s.chapters, c.id] }));
+    if (this.pending.length) setTimeout(() => this.openPending(), 600);
+    logReference(`Story: chapter ${c.n}`, c.title, {
+      work: 'an original story',
+      note: 'in the form of RAIN CODE (mystery labyrinths, a partner from the other side) and Danganronpa (class trials, truth bullets), with an unreliable narrator from milk inside a bag of milk; original characters, no spoilers',
+    });
+  }
+
+  /** The content note's answer, before the story turns dark. */
+  setHorror(choice: 'on' | 'off'): void {
+    this.update((s) => ({ ...s, horror: choice }));
+    if (choice === 'off') this.chapter.set(null);
+  }
+
+  /** "Wake up": back to burgers (the dark chapters stay readable in the shop). */
+  wakeUp(): void {
+    this.setHorror('off');
+    this.flash('You wake up. It was just a dream. Burgers are just burgers. 🍔');
   }
 
   /** Go to any unlocked level's scene. */
-  goTo(id: SceneId): boolean {
-    const level = LEVELS.find((l) => l.id === id);
+  goTo(id: string): boolean {
+    const level = levelById(id);
     if (!level || level.unlockAt > this.xp()) return false;
     this.update((s) => ({ ...s, scene: id }));
-    logReference(`Scene: ${level.name}`, level.pov, level.ref);
+    logReference(`Stage ${level.n}: ${level.name}`, level.pov, level.ref);
     return true;
   }
 

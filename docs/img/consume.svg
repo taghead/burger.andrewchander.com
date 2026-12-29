@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" role="img" aria-label="A burger that is not quite a burger, watching">
+  <defs>
+    <radialGradient id="dark" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#2a1812"/>
+      <stop offset="0.6" stop-color="#0d0806"/>
+      <stop offset="1" stop-color="#000"/>
+    </radialGradient>
+    <linearGradient id="bun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b4a2e"/>
+      <stop offset="1" stop-color="#2e1d12"/>
+    </linearGradient>
+    <linearGradient id="meat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a1d17"/>
+      <stop offset="1" stop-color="#220a08"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="800" height="260" fill="url(#dark)"/>
+  <!-- hooks -->
+  <g stroke="#3a302b" stroke-width="2">
+    <line x1="80" y1="0" x2="80" y2="70"/><line x1="200" y1="0" x2="200" y2="52"/>
+    <line x1="600" y1="0" x2="600" y2="58"/><line x1="720" y1="0" x2="720" y2="76"/>
+  </g>
+  <g fill="#2a2420">
+    <path d="M62 70 h36 l6 8 -6 6 -4 -3 v34 h-28 v-34 l-4 3 -6 -6 z"/>
+    <path d="M702 76 h36 l6 8 -6 6 -4 -3 v34 h-28 v-34 l-4 3 -6 -6 z"/>
+  </g>
+  <!-- the burger: its top bun half gone -->
+  <path d="M300 128 Q304 62 400 60 Q470 61 490 96 L470 104 L452 94 L440 110 L420 98 L404 116 L384 100 L366 118 L348 104 L330 122 Z" fill="url(#bun)"/>
+  <rect x="290" y="128" width="220" height="30" rx="15" fill="url(#meat)"/>
+  <rect x="300" y="160" width="200" height="26" rx="13" fill="url(#bun)" opacity="0.55"/>
+  <!-- eyes -->
+  <g fill="#ff2a2a">
+    <circle cx="370" cy="142" r="5" filter="url(#glow)"/><circle cx="430" cy="142" r="5" filter="url(#glow)"/>
+    <circle cx="370" cy="142" r="2"/><circle cx="430" cy="142" r="2"/>
+  </g>
+  <text x="400" y="230" text-anchor="middle" fill="#8a7a6e" font-family="Georgia, serif" font-size="18" letter-spacing="6">CONSUME ANOTHER</text>
+</svg>

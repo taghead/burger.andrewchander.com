@@ -20,6 +20,12 @@ export interface AudioSample {
 export class Visualizer {
   private ctx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
+  /** The videos' volume (the remix turns it down). */
+  private videoBus: GainNode | null = null;
+  /** A pre-fade tap the remix samples from (~0.7 s of audio at a time). */
+  private tap: AnalyserNode | null = null;
+  private tapData: Float32Array<ArrayBuffer> | null = null;
+  private busLevel = 1;
   private data: Uint8Array<ArrayBuffer> | null = null;
   private readonly connected = new WeakSet<HTMLMediaElement>();
   private current: HTMLMediaElement | null = null;
@@ -37,20 +43,67 @@ export class Visualizer {
       this.ctx ??= new AudioCtx();
       if (this.ctx.state !== 'running') await this.ctx.resume().catch(() => undefined);
       if (this.ctx.state !== 'running') return; // not allowed yet: leave the video untouched
-      if (!this.analyser) {
-        this.analyser = this.ctx.createAnalyser();
-        this.analyser.fftSize = 256;
-        this.analyser.smoothingTimeConstant = 0.8;
-        this.analyser.connect(this.ctx.destination);
-        this.data = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
-      }
+      this.build(this.ctx);
       const node = this.ctx.createMediaElementSource(media);
-      node.connect(this.analyser);
+      // video -> volume -> visualiser analyser -> speakers, plus a silent pre-fade tap
+      node.connect(this.videoBus!);
+      node.connect(this.tap!);
       this.connected.add(media);
       this.current = media;
     } catch {
       /* no Web Audio here: the visualiser just keeps its idle motion */
     }
+  }
+
+  /** Builds the graph once: bus -> analyser -> speakers, and the tap (kept silent). */
+  private build(ctx: AudioContext): void {
+    if (this.analyser) return;
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 256;
+    this.analyser.smoothingTimeConstant = 0.8;
+    this.analyser.connect(ctx.destination);
+    this.data = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
+    this.videoBus = ctx.createGain();
+    this.videoBus.gain.value = this.busLevel;
+    this.videoBus.connect(this.analyser);
+    this.tap = ctx.createAnalyser();
+    this.tap.fftSize = 32768;
+    this.tapData = new Float32Array(new ArrayBuffer(this.tap.fftSize * 4));
+    const silent = ctx.createGain();
+    silent.gain.value = 0;
+    this.tap.connect(silent).connect(ctx.destination);
+  }
+
+  /** The shared audio context, started if the browser allows it (after a click). */
+  async context(): Promise<AudioContext | null> {
+    try {
+      const AudioCtx: typeof AudioContext | undefined =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx ??= new AudioCtx();
+      if (this.ctx.state !== 'running') await this.ctx.resume().catch(() => undefined);
+      if (this.ctx.state !== 'running') return null;
+      this.build(this.ctx);
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The volume of videos played from this server (0..1), faded smoothly. */
+  setVideoVolume(level: number): void {
+    this.busLevel = Math.max(0, Math.min(1, level));
+    if (this.ctx && this.videoBus)
+      this.videoBus.gain.setTargetAtTime(this.busLevel, this.ctx.currentTime, 0.4);
+  }
+
+  /** The last ~0.7 s of local video audio (before the fade), or null if none is playing. */
+  capture(): Float32Array<ArrayBuffer> | null {
+    const m = this.current;
+    if (!this.tap || !this.tapData || !m || m.paused || !m.isConnected) return null;
+    this.tap.getFloatTimeDomainData(this.tapData);
+    return this.tapData.slice();
   }
 
   /** The current sound levels, or null when nothing local is playing. */

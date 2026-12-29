@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   effect,
   inject,
   signal,
@@ -10,7 +11,11 @@ import {
 import { Mascot } from '../hud/mascot';
 import { Game } from './game';
 import { SKINS, STORY, UPGRADES, fmt, multiplier } from './rules';
-import { LEVELS, progress } from './levels';
+import { LEVELS, isMilestone, progress, zodiac } from './levels';
+import { CHAPTERS } from './story';
+import { Remix } from '../remix/remix';
+import { logReference } from '../references';
+import { ART_NAMES, GENRE_NAMES } from './art';
 
 /**
  * The burger game on screen: the score panel, the shop, golden burgers, news
@@ -26,12 +31,40 @@ import { LEVELS, progress } from './levels';
 })
 export class GameLayer {
   protected readonly game = inject(Game);
+  protected readonly remix = inject(Remix);
   protected readonly upgrades = UPGRADES;
   protected readonly skinList = SKINS;
   protected readonly story = STORY;
   protected readonly fmt = fmt;
   protected readonly multiplier = multiplier;
-  protected readonly levels = LEVELS;
+  /** Manga speed lines at ×3 and up. */
+  protected readonly speed = computed(
+    () => this.game.playing() && multiplier(this.game.combo()) >= 3,
+  );
+  /** An anime sweat drop on the crew when a big combo breaks. */
+  protected readonly sweat = signal(false);
+  protected hearts(n: number): string {
+    return '♥'.repeat(n) + '♡'.repeat(5 - n);
+  }
+  private readonly nodded = new Set<string>();
+  /** Each anime animation nod is logged once. */
+  private nod(what: string, note: string): void {
+    if (this.nodded.has(what)) return;
+    this.nodded.add(what);
+    logReference(`Anime nod: ${what}`, note, { work: 'anime and manga visual shorthand', note });
+  }
+  protected readonly zodiac = zodiac;
+  protected readonly artNames = ART_NAMES;
+  protected readonly genreNames = GENRE_NAMES;
+  protected readonly nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  /** The hand-made five, the milestones reached and the next locked stage. */
+  protected readonly landmarks = computed(() => {
+    const top = this.game.level().n;
+    const shown = LEVELS.filter((l) => l.n <= 5 || (l.n <= top && isMilestone(l.n)));
+    const next = LEVELS[top];
+    return next && next.n > 5 ? [...shown, next] : shown;
+  });
+  protected readonly chapters = CHAPTERS;
   protected readonly progress = progress;
 
   protected readonly shopOpen = signal(false);
@@ -42,6 +75,37 @@ export class GameLayer {
   private storyTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    // Anime nods: a sweat drop when a big combo breaks; log each nod the first time.
+    let lastCombo = 0;
+    let sweatTimer: ReturnType<typeof setTimeout> | undefined;
+    effect(() => {
+      const c = this.game.combo();
+      if (lastCombo >= 10 && c <= 1) {
+        this.sweat.set(true);
+        clearTimeout(sweatTimer);
+        sweatTimer = setTimeout(() => this.sweat.set(false), 1600);
+        this.nod('sweat drop', 'the big anime sweat drop: an awkward moment');
+      }
+      lastCombo = c;
+    });
+    effect(() => {
+      if (this.speed()) this.nod('speed lines', 'manga speed lines and focus lines: going fast');
+    });
+    effect(() => {
+      if (this.game.golden()) this.nod('ゴゴゴ', 'JoJo’s Bizarre Adventure: the menacing ゴゴゴ');
+    });
+    effect(() => {
+      if (this.game.continued())
+        this.nod('To Be Continued', 'JoJo’s Bizarre Adventure: the “To Be Continued” arrow');
+    });
+    effect(() => {
+      if (this.game.levelUp()?.big)
+        this.nod('eyecatch', 'the classic mid-episode TV anime eyecatch card');
+    });
+    effect(() => {
+      if (this.game.friendMoment())
+        this.nod('kira-kira', 'shoujo manga sparkles (kira-kira) for a heartfelt moment');
+    });
     // The story moves on by itself every few seconds (or on a click).
     effect(() => {
       if (this.game.stage() !== 'story') return;
@@ -69,6 +133,13 @@ export class GameLayer {
   protected escape(): void {
     if (this.game.stage() === 'story') this.skipStory();
     else if (this.shopOpen()) this.shopOpen.set(false);
+  }
+
+  protected jump(e: Event): void {
+    e.preventDefault();
+    const input = (e.target as HTMLFormElement).querySelector('input');
+    const n = Math.round(Number(input?.value));
+    if (n >= 1 && n <= this.game.level().n) this.game.goTo(LEVELS[n - 1]!.id);
   }
 
   protected reset(): void {

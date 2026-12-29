@@ -6,6 +6,9 @@ import { PileUp } from './body/pileup';
 import { Game } from './game/game';
 import { GameLayer } from './game/game-layer';
 import { Scene } from './game/scene';
+import { WebglStage } from './webgl/webgl-stage';
+import { Novel } from './game/novel';
+import { Remix } from './remix/remix';
 import { Sound } from './effects/sound.service';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
@@ -29,6 +32,8 @@ import { VisualizerBackground } from './visualizer/visualizer-background';
     HudLayer,
     GameLayer,
     Scene,
+    WebglStage,
+    Novel,
   ],
   templateUrl: './app.html',
   styleUrl: './app.sass',
@@ -39,6 +44,7 @@ export class App {
   protected readonly hud = inject(Hud);
   protected readonly pileup = inject(PileUp);
   protected readonly game = inject(Game);
+  protected readonly remix = inject(Remix);
   protected readonly comingSoon: { icon: IconName; label: string }[] = [
     { icon: 'add_to_photos', label: 'submit video' },
     { icon: 'feedback', label: 'feedback' },

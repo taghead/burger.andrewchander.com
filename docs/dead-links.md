@@ -3,7 +3,7 @@
 The original site had 12 YouTube clips. These 7 are no longer available (checked
 2026-12-28 with YouTube's oEmbed endpoint) and have been **removed** from the
 built-in playlist rather than replaced. If you have archived copies, upload them in the
-admin area (or in a ZIP with `sidecars.json`, see the README) with the original link as
+admin area (or in a ZIP with `sidecars.json`, see the guide) with the original link as
 the source, and they'll play in the YouTube-style "archived copy" player.
 
 | # | Original link | Status |

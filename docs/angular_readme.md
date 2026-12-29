@@ -1,6 +1,6 @@
 > **Historical document.** Hand-written in 2021 for the original Angular 11 version of this
 > site (v0.x). It is kept as part of the project's history and parts of it no longer match
-> the current code. For how things work today, see the [README](../README.md) and
+> the current code. For how things work today, see the [guide](guide.md) and
 > [architecture.md](architecture.md).
 
 ## 1. Angular

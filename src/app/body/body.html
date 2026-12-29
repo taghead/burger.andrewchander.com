@@ -1,5 +1,5 @@
 <main class="main">
-  <h1>Burger Time?</h1>
+  <h1>{{ game.act() >= 4 ? 'Product' : 'Burger' }} Time?</h1>
 
   @let playing = current();
   @if (playing[0]; as clip) {
@@ -62,7 +62,7 @@
           [class.beckon]="game.stage() === 'intro1' || game.stage() === 'intro3'"
           (click)="consumeAnother()"
         >
-          Consume Another <span class="burger" aria-hidden="true">🍔</span>
+          Consume Another <span class="burger" aria-hidden="true">{{ game.icon() }}</span>
         </button>
         @if (windows().length) {
           <button class="close-all" type="button" (click)="closeAll()">

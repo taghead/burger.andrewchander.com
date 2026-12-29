@@ -184,7 +184,15 @@ async def main():
               await gm.evaluate("document.documentElement.dataset.scene") == "grill"
               and await gm.locator("app-scene .scene-grill").count() == 1)
         check("the score panel shows the level and progress to the next one",
-              "LV 1" in text and await score.get_by_role("progressbar").count() == 1)
+              "STAGE 1/1000" in text and "Aries" in text and await score.get_by_role("progressbar").count() == 1)
+        for _ in range(25):  # with the 12 above: past the remix start (30 presses)
+            await btn.click(delay=5)
+        try:
+            await expect(score).to_contain_text("Remix", timeout=5000)
+            remixing = True
+        except AssertionError:
+            remixing = False
+        check("after a while, the videos start turning into a remix", remixing)
         await score.get_by_role("button", name=re.compile("Shop")).click()
         shop = gm.get_by_role("dialog", name="Burger Shop")
         try:
@@ -195,10 +203,111 @@ async def main():
         except AssertionError:
             shopped = False
         check("the shop opens, with upgrades and skins", shopped)
-        check("the shop lists the scenes, later ones locked",
+        check("the shop lists the stages, later ones locked",
               await shop.get_by_text("The Drive Home").count() == 1 and await shop.get_by_text("🔒").count() >= 3)
         await gm.keyboard.press("Escape")
         await gm.context.close()
+
+        # The story: a chapter after a level-up, and a content note before it turns dark
+        vn = await new_page(b, keep_game=True)
+        await vn.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:59,scene:'grill'}))")
+        await vn.goto(BASE + "/", wait_until="networkidle")
+        await vn.locator("button.consume").click()
+        try:
+            await expect(vn.locator(".friend-moment.join")).to_contain_text("joined your crew", timeout=3000)
+            met = True
+        except AssertionError:
+            met = False
+        check("friends: Pip joins your crew on stage 2", met)
+        chapter = vn.get_by_role("dialog", name=re.compile("Chapter 1"))
+        try:
+            await expect(chapter).to_be_visible(timeout=8000)
+            await vn.keyboard.press("Enter")
+            await vn.keyboard.press("Escape")
+            await expect(chapter).to_have_count(0, timeout=3000)
+            read = True
+        except AssertionError:
+            read = False
+        check("story: a chapter plays after a level-up, and can be skipped", read)
+        await vn.context.close()
+        vn = await new_page(b, keep_game=True)
+        await vn.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:279,scene:'desk',chapters:['overtime','three-am'],horror:'ask'}))")
+        await vn.goto(BASE + "/", wait_until="networkidle")
+        await vn.locator("button.consume").click()
+        try:
+            await expect(vn.get_by_role("alertdialog", name="Before you go on")).to_be_visible(timeout=8000)
+            await vn.get_by_role("button", name="Keep it light").click()
+            await expect(vn.locator(".novel")).to_have_count(0, timeout=3000)
+            noted = True
+        except AssertionError:
+            noted = False
+        check("story: asks before turning dark, and 'Keep it light' is respected", noted)
+        await vn.context.close()
+
+        # 1000 stages: a new reference each, zodiac decans, the ritual behind, jump to any stage
+        all_seen = "['overtime','three-am','the-gate','processing','labyrinth']"
+        st = await new_page(b, keep_game=True)
+        await st.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:14854,scene:'s120',chapters:%s.concat(['trial-clocked-out']),horror:'on'}))" % all_seen)
+        await st.goto(BASE + "/", wait_until="networkidle")
+        panel = st.get_by_role("region", name="Burger game score")
+        await expect(panel).to_contain_text("STAGE 120/1000", timeout=5000)
+        check("a generated stage: themed name, its sign and decan, the ritual in the back",
+              await st.locator("app-scene .ritual.tier-2 .candle").count() == 9
+              and await st.locator("app-scene .ritual text").count() == 12
+              and "decan" in await panel.inner_text())
+        await panel.get_by_role("button", name=re.compile("Shop")).click()
+        shop = st.get_by_role("dialog", name="Burger Shop")
+        await shop.get_by_label(re.compile("Jump to stage")).fill("37")
+        await shop.get_by_role("button", name="Go", exact=True).first.click()
+        await st.keyboard.press("Escape")
+        try:
+            await expect(panel).to_contain_text("STAGE 37/1000", timeout=3000)
+            jumped = True
+        except AssertionError:
+            jumped = False
+        check("the shop jumps to any stage reached", jumped)
+        # Stage 120 is deep enough for the WebGL floor and 3D burgers; 37 is still mostly 2D
+        gl = await st.evaluate("document.documentElement.dataset.gl || ''")
+        drawn = await st.evaluate("""() => new Promise(r => requestAnimationFrame(() => {
+            const c = document.querySelector('app-webgl-stage canvas');
+            const g = c && c.getContext('webgl2');
+            if (!g) return r(-1);
+            const px = new Uint8Array(4 * 64 * 64);
+            g.readPixels(Math.floor(c.width / 2) - 32, Math.floor(c.height * 0.15), 64, 64, g.RGBA, g.UNSIGNED_BYTE, px);
+            let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 0) lit++;
+            r(lit);
+        }))""")
+        check("WebGL stage: the site has started turning into WebGL", gl == "webgl2" and drawn != 0, f"{gl} {drawn}")
+        check("friends made along the way show in the crew, with hearts",
+              await st.get_by_role("list", name="Your crew").get_by_role("listitem").count() == 6)
+        await st.context.close()
+
+        # A Danganronpa-style class trial: shoot the weak point with the right truth bullet
+        tr = await new_page(b, keep_game=True)
+        await tr.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:13008,scene:'s110',chapters:%s,horror:'on'}))" % all_seen)
+        await tr.goto(BASE + "/", wait_until="networkidle")
+        for _ in range(4):
+            await tr.locator("button.consume").click()
+        trial = tr.get_by_role("dialog", name=re.compile("Chapter 7"))
+        debate = tr.get_by_role("group", name="Nonstop Debate")
+        try:
+            await expect(trial).to_be_visible(timeout=8000)
+            for _ in range(12):
+                if await debate.count():
+                    break
+                await trial.click(position={"x": 30, "y": 300})
+                await tr.wait_for_timeout(150)
+            await expect(debate.locator("mark")).to_have_text("clocked out on time")
+            await debate.get_by_role("button", name=re.compile("A ledger of names")).click()
+            await expect(debate.locator(".miss")).to_contain_text("wrong", timeout=2000)
+            await debate.get_by_role("button", name=re.compile("3:33")).click()
+            await expect(debate).to_have_count(0, timeout=2000)
+            await expect(trial).to_contain_text("No, that", timeout=3000)
+            tried = True
+        except AssertionError:
+            tried = False
+        check("class trial: a wrong bullet bounces, the right one breaks the statement", tried)
+        await tr.context.close()
 
         # Pile-up: each press pops the playing clip out into its own window
         pile = await new_page(b, keep_pileup=True)

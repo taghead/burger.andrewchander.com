@@ -16,6 +16,7 @@ import { Effects } from '../effects/effects';
 import { Sound } from '../effects/sound.service';
 import { Hud } from '../hud/hud';
 import { Game } from '../game/game';
+import { Remix } from '../remix/remix';
 import { AD_REFS, logReference } from '../references';
 import { ShuffleBag } from '../shuffle-bag';
 import { embedUrl } from '../videos';
@@ -50,6 +51,7 @@ export class Body {
   protected readonly ads = inject(AdBreaks);
   protected readonly pileup = inject(PileUp);
   protected readonly game = inject(Game);
+  private readonly remix = inject(Remix);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Clips popped out by pile-up, oldest first. */
@@ -127,6 +129,7 @@ export class Body {
     this.hud.consumed();
     // The game scores every press; while spamming, the clip changes only now and then.
     const press = this.game.press();
+    this.remix.pressed();
     if (!press.changeClip) return;
     const now = Date.now();
     this.streak = now - this.lastPress <= FAST_MS ? this.streak + 1 : 1;

@@ -1,3 +1,4 @@
+@use 'sass:math'
 // The POV scenes, drawn in CSS. All behind the page (z-index -1, over the wallpaper).
 .scene
   position: fixed
@@ -377,6 +378,186 @@
   50%
     transform: translateY(16px) scale(0.96)
 
+// ---------- the story's turn ----------
+.factory
+  position: absolute
+  inset: 0
+  .hook
+    position: absolute
+    top: 0
+    width: 2px
+    height: 18vh
+    background: #5d5652
+    animation: sway 7s ease-in-out infinite alternate
+    @for $i from 1 through 8
+      &:nth-child(#{$i})
+        left: #{$i * 11%}
+        animation-delay: #{$i * -0.7}s
+    i
+      position: absolute
+      top: 100%
+      left: -18px
+      width: 38px
+      height: 48px
+      background: #3e3935
+      clip-path: polygon(0 12%, 30% 0, 70% 0, 100% 12%, 92% 34%, 82% 30%, 82% 100%, 18% 100%, 18% 30%, 8% 34%)
+  .belt
+    position: absolute
+    left: 0
+    right: 0
+    bottom: 32%
+    height: 18px
+    background: repeating-linear-gradient(90deg, #2a2522 0 30px, #3a332e 30px 34px)
+    opacity: 0.8
+    animation: belt 3s linear infinite
+@keyframes sway
+  from
+    rotate: -3deg
+  to
+    rotate: 3deg
+@keyframes belt
+  to
+    background-position: 34px 0
+
+// a tint over the whole page that drains the colour act by act (never blocks clicks)
+.tint
+  position: fixed
+  inset: 0
+  z-index: 8000
+  pointer-events: none
+  &.act-2
+    background: #808080
+    mix-blend-mode: saturation
+    opacity: 0.45
+  &.act-3
+    background: radial-gradient(ellipse at 50% 40%, rgba(120, 40, 20, 0.15), rgba(40, 8, 0, 0.55))
+    mix-blend-mode: multiply
+  &.act-4
+    background: #808080
+    mix-blend-mode: saturation
+    opacity: 1
+
 @media (prefers-reduced-motion: reduce)
   .scene *, .scene
     animation: none !important
+
+// ---------- every stage: its sign's colour and its reference's motif ----------
+.scene
+  filter: hue-rotate(var(--stage-hue, 0deg))
+.motifs
+  position: absolute
+  inset: 0
+.motif
+  position: absolute
+  bottom: -10%
+  font-size: 2.4rem
+  opacity: 0.22
+  animation: motif-rise 18s linear infinite
+  @for $i from 0 through 8
+    &.m#{$i}
+      left: (4 + $i * 11.5) * 1%
+      animation-delay: ($i * 2) * -1s
+      font-size: (1.6 + ($i % 3) * 0.8) * 1rem
+@keyframes motif-rise
+  to
+    transform: translateY(-120vh) rotate(33deg)
+
+// ---------- the ritual (implied only) ----------
+.ritual
+  position: fixed
+  inset: 0
+  z-index: -1
+  pointer-events: none
+  overflow: hidden
+.circle
+  position: absolute
+  left: 50%
+  bottom: -6vh
+  width: min(70vw, 620px)
+  transform: translateX(-50%) scaleY(0.32)
+  fill: none
+  stroke: rgba(255, 245, 230, 0.16)
+  stroke-width: 1.4
+  text
+    fill: rgba(255, 220, 200, 0.22)
+    stroke: none
+    font-size: 11px
+    text-anchor: middle
+.tier-5 .circle
+  animation: circle-breathe 6s ease-in-out infinite
+@keyframes circle-breathe
+  50%
+    stroke: rgba(255, 120, 90, 0.3)
+.candles
+  position: absolute
+  left: 50%
+  bottom: 3vh
+  width: min(70vw, 620px)
+  height: 12vh
+  transform: translateX(-50%)
+.candle
+  position: absolute
+  bottom: 0
+  width: 8px
+  height: 26px
+  background: #e8dcc0
+  border-radius: 2px
+  opacity: 0.55
+  i
+    position: absolute
+    left: 1px
+    top: -12px
+    width: 6px
+    height: 11px
+    border-radius: 50% 50% 40% 40%
+    background: radial-gradient(#fff6c8, #ff9d2e 70%, transparent)
+    animation: flicker 2.4s ease-in-out infinite alternate
+  // three corners of the triangle, three candles each
+  @for $i from 0 through 8
+    &.c#{$i}
+      $corner: math.floor(math.div($i, 3))
+      $k: $i % 3
+      @if $corner == 0
+        left: calc(50% - 14px + #{$k * 11px})
+        bottom: 72%
+      @else if $corner == 1
+        left: calc(86% + #{$k * 11px})
+        bottom: 0
+      @else
+        left: calc(8% + #{$k * 11px})
+        bottom: 0
+      i
+        animation-delay: ($i * 0.37) * -1s
+@keyframes flicker
+  to
+    opacity: 0.75
+    transform: scaleY(0.9)
+.robes
+  position: absolute
+  inset: auto 0 16vh 0
+  display: flex
+  justify-content: space-between
+  padding: 0 24%
+.robe
+  width: 64px
+  height: 190px
+  background: rgba(10, 6, 8, 0.6)
+  clip-path: polygon(50% 0, 72% 14%, 78% 40%, 100% 100%, 0 100%, 22% 40%, 28% 14%)
+  &.horned
+    clip-path: polygon(28% 0, 38% 10%, 50% 6%, 62% 10%, 72% 0, 74% 18%, 78% 40%, 100% 100%, 0 100%, 22% 40%, 26% 18%)
+  &:nth-child(odd)
+    transform: translateY(10px) scale(0.9)
+.shadow
+  position: absolute
+  left: 50%
+  top: 8vh
+  width: 46vh
+  height: 60vh
+  transform: translateX(-50%)
+  background: radial-gradient(ellipse at 50% 60%, rgba(0, 0, 0, 0.35), transparent 70%)
+  clip-path: polygon(20% 0, 32% 18%, 50% 14%, 68% 18%, 80% 0, 78% 34%, 92% 100%, 8% 100%, 22% 34%)
+  opacity: 0.6
+
+@media (prefers-reduced-motion: reduce)
+  .motif, .candle i, .tier-5 .circle
+    animation: none

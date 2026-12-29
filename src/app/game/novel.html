@@ -1,0 +1,152 @@
+@if (game.chapter(); as c) {
+  <section
+    #panel
+    class="novel"
+    [class]="'novel bg-' + c.bg + ' act-' + c.act"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'Chapter ' + c.n + ': ' + c.title"
+    tabindex="-1"
+    (click)="advance($event)"
+    (keydown.enter)="advance($event)"
+    (keydown.space)="advance($event)"
+  >
+    <div class="backdrop" aria-hidden="true">
+      @if (c.bg === 'factory') {
+        <div class="hooks">
+          @for (h of [0, 1, 2, 3, 4, 5, 6]; track h) {
+            <span class="hook"><i class="uniform"></i></span>
+          }
+        </div>
+        <div class="belt"></div>
+      }
+      @if (c.bg === 'night-road') {
+        <div class="road"></div>
+      }
+      @if (c.bg === 'desk') {
+        <div class="glow"></div>
+      }
+      @if (c.bg === 'labyrinth') {
+        <div class="rain"></div>
+        <div class="doors">
+          @for (d of ['3', '33', '333', '3', '33']; track $index) {
+            <span class="door">{{ d }}</span>
+          }
+        </div>
+      }
+      @if (c.bg === 'trial') {
+        <div class="podiums">
+          @for (p of [0, 1, 2, 3, 4, 5, 6, 7, 8]; track p) {
+            <span class="podium"></span>
+          }
+        </div>
+        <span class="monitor"></span>
+      }
+      @if (c.bg === 'ritual') {
+        <svg class="chalk" viewBox="-100 -100 200 200">
+          <circle r="90" />
+          <polygon points="0,-78 67.5,39 -67.5,39" />
+        </svg>
+        <div class="flames">
+          @for (f of [0, 1, 2, 3, 4, 5, 6, 7, 8]; track f) {
+            <i></i>
+          }
+        </div>
+      }
+      @if (c.bg === 'booth') {
+        <div class="window-line"></div>
+        <span class="red-button">CONSUME ANOTHER</span>
+      }
+    </div>
+
+    <p class="chapter-title" aria-hidden="true">Chapter {{ c.n }} · {{ c.title }}</p>
+
+    @if (asking()) {
+      <div class="note" role="alertdialog" aria-labelledby="note-title">
+        <h2 id="note-title">Before you go on</h2>
+        <p>
+          From here the story turns into psychological horror: unsettling themes and implied
+          violence, never shown. No gore.
+        </p>
+        <div class="row">
+          <button type="button" (click)="game.setHorror('on')">Continue</button>
+          <button type="button" (click)="game.setHorror('off')">Keep it light</button>
+        </div>
+      </div>
+    } @else {
+      @if (debating() && c.trial; as t) {
+        <div class="debate" role="group" aria-labelledby="debate-title">
+          <h2 id="debate-title">Nonstop Debate</h2>
+          <ul class="statements">
+            @for (st of t.statements; track $index) {
+              @let p = parts(st.text, st.weak);
+              <li>
+                <b>{{ speakers[st.who] }}:</b>&nbsp;
+                <!-- prettier-ignore -->
+                <span>{{ p[0] }}@if (p[1]) {<mark>{{ p[1] }}</mark>}{{ p[2] }}</span>
+              </li>
+            }
+          </ul>
+          <p class="aim">Pick a truth bullet and shoot the weak point:</p>
+          <div class="bullets">
+            @for (b of t.bullets; track b) {
+              <button type="button" (click)="shoot(t, b)">🔫 {{ b }}</button>
+            }
+          </div>
+          @if (missed(); as m) {
+            <p class="miss" role="status">
+              <b>{{ speakers[m.who] }}:</b> {{ m.text }}
+            </p>
+          }
+        </div>
+      } @else if (line(); as l) {
+        <div class="portrait" aria-hidden="true">
+          @switch (l.who) {
+            @case ('buddy') {
+              <app-mascot class="buddy" kind="buddy" />
+            }
+            @case ('mira') {
+              <span class="mira"></span>
+            }
+            @case ('manager') {
+              <span class="manager"></span>
+            }
+            @case ('screen') {
+              <span class="screen"></span>
+            }
+            @case ('host') {
+              <span class="host"><i></i></span>
+            }
+            @case ('ketch') {
+              <span class="ketch"></span>
+            }
+            @case ('robes') {
+              <span class="robe-portrait"></span>
+            }
+          }
+        </div>
+        <div class="box">
+          @if (speakers[l.who]) {
+            <p class="name">{{ speakers[l.who] }}</p>
+          }
+          <p class="text" [class.narrator]="l.who === 'narrator'" aria-live="polite">
+            {{ shown() }}
+          </p>
+          @if (done() && !choosing()) {
+            <span class="more" aria-hidden="true">▼</span>
+          }
+        </div>
+      }
+
+      @if (choosing()) {
+        <div class="choices">
+          @for (ch of c.choices; track ch.label) {
+            <button type="button" (click)="choose(ch)">{{ ch.label }}</button>
+          }
+        </div>
+      }
+
+      <button type="button" class="skip" (click)="skip()">Skip ▸▸</button>
+    }
+  </section>
+}

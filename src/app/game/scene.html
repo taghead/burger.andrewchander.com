@@ -1,6 +1,12 @@
 @if (game.scene(); as level) {
-  <div class="scene" [class]="'scene scene-' + level.id" aria-hidden="true">
-    @switch (level.id) {
+  <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+  <div
+    class="scene"
+    [class]="'scene scene-' + level.base"
+    [style.--stage-hue.deg]="level.hue"
+    aria-hidden="true"
+  >
+    @switch (level.base) {
       @case ('grill') {
         <div class="wall"></div>
         <div class="tickets">
@@ -93,5 +99,55 @@
         }
       }
     }
+    @if (level.motif) {
+      <!-- The stage's reference motif, in nines. -->
+      <div class="motifs">
+        @for (m of nine; track m) {
+          <span [class]="'motif m' + m">{{ level.motif }}</span>
+        }
+      </div>
+    }
+    @if (game.act() >= 3) {
+      <!-- The factory creeps in. -->
+      <div class="factory">
+        @for (h of hooks; track h) {
+          <span class="hook"><i></i></span>
+        }
+        <div class="belt"></div>
+      </div>
+    }
   </div>
+  @if (game.ritual(); as tier) {
+    <!-- In the back: a ritual, implied only. Candles in threes, chalk, robes, a shadow. -->
+    <div class="ritual" [class]="'ritual tier-' + tier" aria-hidden="true">
+      @if (tier >= 4) {
+        <span class="shadow"></span>
+      }
+      @if (tier >= 3) {
+        <div class="robes">
+          @for (r of tier >= 4 ? six : three; track r) {
+            <span class="robe" [class.horned]="tier >= 4"></span>
+          }
+        </div>
+      }
+      <svg class="circle" viewBox="-100 -100 200 200">
+        <circle r="92" />
+        <circle r="78" />
+        <polygon points="0,-78 67.5,39 -67.5,39" />
+        @if (tier >= 2) {
+          @for (g of glyphs; track g.glyph; let i = $index) {
+            <text [attr.x]="85 * sin(i)" [attr.y]="-85 * cos(i) + 4">{{ g.glyph }}</text>
+          }
+        }
+      </svg>
+      <div class="candles">
+        @for (c of tier >= 2 ? nine : three; track c) {
+          <span class="candle" [class]="'candle c' + c"><i></i></span>
+        }
+      </div>
+    </div>
+  }
+  @if (game.act() >= 2) {
+    <div class="tint" [class]="'tint act-' + game.act()" aria-hidden="true"></div>
+  }
 }
