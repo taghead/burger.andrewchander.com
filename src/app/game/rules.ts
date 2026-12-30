@@ -65,10 +65,10 @@ export interface Skin {
 
 export const SKINS: readonly Skin[] = [
   { id: 'classic', name: 'Classic blue-grey', cost: 0 },
-  { id: 'gold', name: 'Solid gold', cost: 300 },
-  { id: 'neon', name: 'Neon arcade', cost: 500 },
-  { id: 'pixel', name: '8-bit', cost: 800 },
-  { id: 'salad', name: 'Salad (why?)', cost: 1000 },
+  { id: 'gold', name: 'Solid gold', cost: 3000 },
+  { id: 'neon', name: 'Neon arcade', cost: 5000 },
+  { id: 'pixel', name: '8-bit', cost: 8000 },
+  { id: 'salad', name: 'Salad (why?)', cost: 10000 },
 ];
 
 export const POWERUPS: Record<PowerUp, { name: string; detail: string; ms: number }> = {
@@ -79,7 +79,7 @@ export const POWERUPS: Record<PowerUp, { name: string; detail: string; ms: numbe
 
 /** Price of the next level of an upgrade (levels start at 0). */
 export function upgradeCost(u: Upgrade, level: number): number {
-  return Math.round(u.base * u.growth ** level);
+  return Math.round(u.base * u.growth ** level) * PRICE_SCALE;
 }
 
 /** How long (ms) between presses still counts as a combo. */
@@ -92,9 +92,14 @@ export function multiplier(combo: number): number {
   return Math.min(6, 1 + Math.floor(Math.max(0, combo - 1) / 5) * 0.5);
 }
 
+/** Every press is worth 20× what it used to be (big numbers); stages and prices scale to match. */
+export const POINT_SCALE = 20;
+/** Stage thresholds and prices scale by less than points, so progress is twice as quick. */
+export const PRICE_SCALE = 10;
+
 /** Points for one press. */
 export function pointsFor(combo: number, spatulaLevel: number, frenzy: boolean): number {
-  return Math.round((1 + spatulaLevel) * multiplier(combo) * (frenzy ? 3 : 1));
+  return Math.round((1 + spatulaLevel) * multiplier(combo) * (frenzy ? 3 : 1)) * POINT_SCALE;
 }
 
 /** Chance (0–1) that a press brings a golden burger. */
@@ -104,12 +109,15 @@ export function goldenChance(magnetLevel: number): number {
 
 /** Bun Bucks for the jackpot power-up. */
 export function jackpot(spatulaLevel: number): number {
-  return 50 * (1 + spatulaLevel);
+  return 50 * (1 + spatulaLevel) * POINT_SCALE;
 }
 
 /** A friendly number: 1,234 or 1.2M. */
 export function fmt(n: number): string {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e12) return `${(n / 1e12).toFixed(2)}T`;
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+  if (n >= 1e5) return `${(n / 1e3).toFixed(1)}K`;
   return Math.floor(n).toLocaleString('en');
 }
 

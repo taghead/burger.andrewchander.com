@@ -215,3 +215,10 @@ iframe
 .consume.held
   transform: scale(0.94)
   filter: brightness(1.15)
+
+// press-and-hold friendly: no text selection, no double-tap zoom
+.consume
+  touch-action: manipulation
+  user-select: none
+  -webkit-user-select: none
+  -webkit-touch-callout: none

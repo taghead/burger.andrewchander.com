@@ -72,7 +72,7 @@ describe('Game with events', () => {
     let t = now;
     for (let k = 0; k < 60 && !g.challenge()?.result; k++) g.press((t += 100));
     expect(g.challenge()?.result).toBe('won');
-    expect(g.bucks()).toBeGreaterThan(bucks + 150);
+    expect(g.bucks()).toBeGreaterThan(bucks + 3000);
     const card = Object.values(g.cards())[0];
     expect(card && ['epic', 'legendary'].includes(card.rarity)).toBe(true);
   });
@@ -82,11 +82,11 @@ describe('Game with events', () => {
     const g = TestBed.inject(Game);
     vi.spyOn(Math, 'random').mockReturnValue(0.01); // a crit (and a golden burger)
     const r = g.press(Date.now());
-    expect(r.points).toBe(5);
+    expect(r.points).toBe(100);
     expect(g.crit()).toBeGreaterThan(0);
     g.feverUntil.set(Date.now() + 5000);
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    expect(g.press(Date.now() + 100).points).toBe(2);
+    expect(g.press(Date.now() + 100).points).toBe(40);
   });
 
   it('a duplicate card pays Bun Bucks', () => {

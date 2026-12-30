@@ -80,6 +80,10 @@ kept as historical records.
   (Aries I, II, III, Taurus I…). A quick "stage clear" and a burst of the motif mark each
   one; milestones (every 33rd, every 111th, 666 and 1000) get the big banner. The console
   logs every reference. The shop's *Stages* list jumps to any stage you've reached.
+- **The detective game:** after the last chapter (stage 1000) the story continues as a 3D
+  detective game, "The Case of the Endless Shift": investigate a rainy street, collect clue
+  keys, then the Mystery Labyrinth's duels, riddles and final deduction. Reopen it from the
+  side menu; preview it with `?case=1`. Code in `src/app/case/`.
 - **WebGL:** as the stages climb, the site slowly turns into a WebGL 2D/3D hybrid: flat
   sprites of the stage's motif first, then a perspective grid floor, 3D burgers, a tunnel,
   and finally the player tilting into the scene (fully 3D from stage 600). Nothing until

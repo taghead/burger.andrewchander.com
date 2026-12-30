@@ -5,6 +5,7 @@ import { multiplier } from '../game/rules';
 import { Genre } from '../game/art';
 import { MAX_SAMPLES, Remix } from '../remix/remix';
 import { Visualizer } from '../visualizer/visualizer.service';
+import { Detective } from '../case/detective';
 
 /** Videos play this loud to begin with (0–1): quieter than full, so the site's sounds sit on top. */
 export const BASE_VOLUME = 0.45;
@@ -82,9 +83,13 @@ export class VideoMix {
   private readonly remix = inject(Remix);
   private readonly visualizer = inject(Visualizer);
   private readonly doc = inject(DOCUMENT);
+  private readonly detective = inject(Detective);
 
   /** A visual-novel chapter, a choice or trial, or the opening story is on screen. */
-  readonly cutscene = computed(() => this.game.chapter() !== null || this.game.stage() === 'story');
+  /** A chapter, choice or trial, the opening story, or the detective game is on screen. */
+  readonly cutscene = computed(
+    () => this.game.chapter() !== null || this.game.stage() === 'story' || this.detective.active(),
+  );
   readonly volume = computed(() =>
     mixVolume(this.remix.level(), this.remix.live() ? this.remix.samples() : 0, this.cutscene()),
   );

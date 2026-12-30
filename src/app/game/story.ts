@@ -67,6 +67,8 @@ export interface Chapter {
   lines: readonly Line[];
   /** A class trial after the lines (before any choice). */
   trial?: Trial;
+  /** The trial can't be skipped (the detective game's duels). */
+  noSkip?: boolean;
   /** A choice after the lines (the replies play, then the chapter ends). */
   choices?: readonly Choice[];
   /** The clue the detective notes down. */

@@ -5,6 +5,9 @@
 <app-effects-layer />
 <app-hud />
 <app-game-layer />
+@if (detective.active()) {
+  <app-detective />
+}
 <app-novel />
 <app-header (menuToggle)="drawer.toggle()" />
 
@@ -70,6 +73,12 @@
         <app-icon name="volume_up" /> remix music
         <small>{{ remix.enabled() ? 'on' : 'off' }}</small>
       </button>
+      @if (detective.unlocked()) {
+        <button class="blade-item" type="button" (click)="detective.open(); drawer.close()">
+          🕵️ the case
+          <small>{{ detective.save().phase === 'solved' ? 'closed' : 'open' }}</small>
+        </button>
+      }
       @if (ui.footer() < 1) {
         <button
           class="blade-item"

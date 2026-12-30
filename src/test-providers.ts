@@ -14,6 +14,7 @@ if (typeof beforeEach === 'function')
   beforeEach(() => {
     try {
       localStorage.clear();
+      sessionStorage.clear();
     } catch {
       /* no storage */
     }

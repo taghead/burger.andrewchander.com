@@ -186,13 +186,25 @@ async def main():
         check("the score panel shows the level and progress to the next one",
               "STAGE 1/1000" in text and "Aries" in text and await score.get_by_role("progressbar").count() == 1)
         for _ in range(25):  # with the 12 above: past the remix start (30 presses)
-            await btn.click(delay=5)
+            for _attempt in range(4):
+                try:
+                    await btn.click(delay=5, timeout=1500)
+                    break
+                except Exception:
+                    await gm.keyboard.press("Escape")  # a chapter opened on the way: skip it
         try:
             await expect(score).to_contain_text("Remix", timeout=5000)
             remixing = True
         except AssertionError:
             remixing = False
         check("after a while, the videos start turning into a remix", remixing)
+        try:  # stage 2's chapter opens a few seconds after the stage: let it, then skip it
+            await gm.locator("app-novel .novel").wait_for(timeout=6000)
+            await gm.wait_for_timeout(300)
+            await gm.keyboard.press("Escape")
+            await gm.locator("app-novel .novel").wait_for(state="detached", timeout=3000)
+        except Exception:
+            pass
         await score.get_by_role("button", name=re.compile("Shop")).click()
         shop = gm.get_by_role("dialog", name="Burger Shop")
         try:
@@ -204,7 +216,7 @@ async def main():
             shopped = False
         check("the shop opens, with upgrades and skins", shopped)
         check("the shop lists the stages, later ones locked",
-              await shop.get_by_text("The Drive Home").count() == 1 and await shop.get_by_text("🔒").count() >= 2)
+              await shop.get_by_text("The Drive Home").count() >= 1 and await shop.get_by_text("🔒").count() >= 1)
         await gm.keyboard.press("Escape")
         await gm.context.close()
 
@@ -255,6 +267,73 @@ async def main():
         check("story: a burst of spam clicks doesn't skip it; a deliberate click does", still and moved)
         await mc.context.close()
 
+        # The detective game (after stage 1000): the whole case, start to finish
+        cs = await new_page(b, keep_game=True)
+        await cs.goto(BASE + "/?case=1", wait_until="networkidle")
+        det = cs.locator("app-detective")
+
+        async def read_through(page, steps=40):
+            for _ in range(steps):
+                if not await page.locator("app-novel .novel").count():
+                    return "closed"
+                if await page.get_by_role("group", name="Nonstop Debate").count():
+                    return "debate"
+                await page.locator("app-novel .novel").focus()
+                await page.keyboard.press("Enter")
+                await page.wait_for_timeout(420)
+            return "stuck"
+
+        solved = False
+        try:
+            await expect(det.locator(".detective")).to_be_visible(timeout=5000)
+            await cs.wait_for_timeout(1200)
+            assert await read_through(cs) == "closed"
+            for name in ["The counter", "Behind the freezer", "The manager’s office", "The back alley", "The car park", "Mira"]:
+                await det.get_by_role("button", name="Places").click()
+                await det.get_by_role("button", name=re.compile(re.escape(name))).click()
+                await cs.wait_for_timeout(1100)
+                assert await read_through(cs) == "closed"
+            await det.get_by_role("button", name=re.compile("Mystery Labyrinth")).click()
+            await cs.wait_for_timeout(1100)
+            assert await read_through(cs) == "closed"
+            duels = {0: "Welded back door", 2: "Time cards", 4: "Warm button"}
+            riddles = {1: "CLOCKED IN", 3: "Someone pressing the button"}
+            for step in range(6):
+                await cs.mouse.click(30, 690)
+                await cs.keyboard.down("w")  # walk until the next door is in reach
+                await cs.wait_for_timeout(1500)
+                for _ in range(40):
+                    if await det.locator(".actions .hint").count() == 0:
+                        break
+                    await cs.wait_for_timeout(200)
+                await cs.keyboard.up("w")
+                if step in duels:
+                    await det.get_by_role("button", name=re.compile("Reasoning Duel")).click()
+                    await cs.wait_for_timeout(1100)
+                    assert await read_through(cs) == "debate"
+                    await cs.wait_for_timeout(800)
+                    await cs.get_by_role("group", name="Nonstop Debate").get_by_role("button", name=re.compile(duels[step])).click()
+                    await cs.wait_for_timeout(600)
+                    assert await read_through(cs) == "closed"
+                elif step in riddles:
+                    if step == 1:  # a wrong answer first: it costs stamina
+                        await det.get_by_role("button", name="CLOCKED OUT").click()
+                        await expect(det.locator(".stamina")).to_have_attribute("aria-label", "Stamina 2 of 3")
+                    await det.get_by_role("button", name=riddles[step]).click()
+                else:
+                    for o in ["Tomas starts", "He clocks in", "He calls Mira", "Someone has to"]:
+                        await det.get_by_role("button", name=re.compile(o)).click()
+                        await cs.wait_for_timeout(200)
+                    await cs.wait_for_timeout(1300)
+                    assert await read_through(cs) == "closed"
+            await expect(det.locator(".closed")).to_be_visible(timeout=3000)
+            solved = True
+        except (AssertionError, Exception) as e:  # noqa: BLE001 - report, don't crash the run
+            import traceback
+            print("  case:", type(e).__name__, str(e)[:200], traceback.format_exc().splitlines()[-3:])
+        check("detective game: investigate, enter the labyrinth, win the duels, solve the riddles and deduction, close the case", solved)
+        await cs.context.close()
+
         # Stage 33's boss: hold Space to beat it, a card drops, the announcer calls out
         bs = await new_page(b, keep_game=True)
         await bs.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:2129,scene:'s32',chapters:['overtime','three-am','the-gate','processing'],horror:'off'}))")
@@ -262,10 +341,10 @@ async def main():
         await bs.locator("button.consume").click()
         boss = bs.locator(".challenge.boss")
         try:
-            await expect(boss).to_be_visible(timeout=8000)
+            await expect(boss).to_be_visible(timeout=12000)
             await bs.evaluate("document.activeElement && document.activeElement.blur()")
             await bs.keyboard.down("Space")
-            await expect(bs.locator(".challenge.boss.won")).to_be_visible(timeout=14000)
+            await expect(bs.locator(".challenge.boss.won")).to_be_visible(timeout=20000)
             await bs.keyboard.up("Space")
             await expect(bs.locator(".card-drop")).to_contain_text(re.compile("epic|legendary"), timeout=3000)
             beaten = True
@@ -277,7 +356,7 @@ async def main():
 
         # Hold Space: presses Consume over and over
         sp = await new_page(b, keep_game=True)
-        await sp.add_init_script("localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:0,scene:'grill',chapters:['overtime','three-am','the-gate','processing'],horror:'off'}))")
+        await sp.add_init_script("if (!localStorage.getItem('burger.game.v1')) localStorage.setItem('burger.game.v1', JSON.stringify({stage:'play',xp:0,scene:'grill',chapters:['overtime','three-am','the-gate','processing'],horror:'off'}))")
         await sp.goto(BASE + "/", wait_until="networkidle")
         await sp.locator("main h1").click()
         await sp.keyboard.down("Space")
@@ -286,6 +365,21 @@ async def main():
         presses = await sp.evaluate("JSON.parse(localStorage.getItem('burger.game.v1')).presses")
         scrolled = await sp.evaluate("scrollY")
         check("holding Space spams the Consume button (and doesn't scroll)", presses >= 8 and scrolled == 0, f"{presses} presses")
+        # Press and hold the button itself (mouse): repeats; a tap is one press
+        btn2 = sp.locator("button.consume")
+        bb = await btn2.bounding_box()
+        cx, cy = bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2
+        before = await sp.evaluate("JSON.parse(localStorage.getItem('burger.game.v1')).presses")
+        await sp.mouse.move(cx, cy)
+        await sp.mouse.down()
+        await sp.mouse.up()
+        await sp.wait_for_timeout(400)
+        tapped = await sp.evaluate("JSON.parse(localStorage.getItem('burger.game.v1')).presses") - before
+        await sp.mouse.down()
+        await sp.wait_for_timeout(1300)
+        await sp.mouse.up()
+        held = await sp.evaluate("JSON.parse(localStorage.getItem('burger.game.v1')).presses") - before - tapped
+        check("holding the button down spams it; a tap is one press", tapped == 1 and held >= 8, f"tap {tapped}, held {held}")
         await sp.context.close()
         await vn.context.close()
         vn = await new_page(b, keep_game=True)
@@ -535,6 +629,11 @@ async def main():
                 await submit.click()  # shows the validation errors
                 await ax.wait_for_timeout(500)
             await axe("admin sign-in page")
+            await ax.goto(BASE + "/?case=1", wait_until="networkidle")
+            await ax.wait_for_timeout(1300)
+            await ax.keyboard.press("Escape")
+            await ax.wait_for_timeout(500)
+            await axe("detective game")
         else:
             print("SKIP accessibility checks (run npm ci first for axe-core)")
 

@@ -62,7 +62,12 @@
           [class.beckon]="game.stage() === 'intro1' || game.stage() === 'intro3'"
           [class.held]="holding()"
           aria-keyshortcuts="Space"
-          (click)="consumeAnother()"
+          (pointerdown)="holdStart($event)"
+          (pointerup)="holdEnd()"
+          (pointerleave)="holdEnd()"
+          (pointercancel)="holdEnd()"
+          (contextmenu)="$event.preventDefault()"
+          (click)="clickConsume()"
         >
           Consume Another <span class="burger" aria-hidden="true">{{ game.icon() }}</span>
         </button>

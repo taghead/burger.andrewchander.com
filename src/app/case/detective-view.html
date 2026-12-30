@@ -1,0 +1,202 @@
+@let save = case.save();
+<section
+  class="detective"
+  [class.labyrinth]="save.phase !== 'investigate'"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="case-title"
+>
+  <canvas
+    #canvas
+    class="world"
+    aria-hidden="true"
+    (pointerdown)="dragStart($event)"
+    (pointermove)="dragMove($event)"
+    (pointerup)="dragEnd()"
+    (pointerleave)="dragEnd()"
+  ></canvas>
+
+  <div class="hud">
+    <h2 id="case-title">🕵️ The Case of the Endless Shift</h2>
+    <p class="phase">
+      @switch (save.phase) {
+        @case ('investigate') {
+          Investigation · Clue keys {{ save.keys.length }}/{{ needed }}
+        }
+        @case ('labyrinth') {
+          Mystery Labyrinth · door {{ save.step + 1 }} of {{ total }}
+        }
+        @case ('solved') {
+          Case closed
+        }
+      }
+    </p>
+    @if (save.phase === 'labyrinth') {
+      <p class="stamina" [attr.aria-label]="'Stamina ' + save.stamina + ' of ' + maxStamina">
+        @for (h of [1, 2, 3]; track h) {
+          <span aria-hidden="true">{{ h <= save.stamina ? '❤️' : '🖤' }}</span>
+        }
+      </p>
+    }
+    <ul class="keyrow" aria-label="Clue keys">
+      @for (k of save.keys; track k) {
+        <li [attr.title]="keys[k]!.name">
+          <span aria-hidden="true">{{ keys[k]!.icon }}</span><span class="sr-only">{{
+            keys[k]!.name
+          }}</span>
+        </li>
+      }
+    </ul>
+    <div class="hud-buttons">
+      <button
+        type="button"
+        (click)="panel.set(panel() === 'keys' ? 'none' : 'keys')"
+        aria-keyshortcuts="K"
+      >
+        🔑 Keys
+      </button>
+      @if (save.phase === 'investigate') {
+        <button type="button" (click)="panel.set(panel() === 'places' ? 'none' : 'places')">
+          🗺️ Places
+        </button>
+      }
+      <button type="button" (click)="leave()">⏏ Leave</button>
+    </div>
+  </div>
+
+  @if (!flat()) {
+    <p class="help" aria-hidden="true">
+      WASD / arrows to walk · drag to look · E to investigate · K for keys
+    </p>
+  }
+
+  <div class="actions">
+    @if (save.phase === 'investigate') {
+      @if (reach(); as r) {
+        <button type="button" class="prompt" aria-keyshortcuts="E" (click)="use()">
+          🔍 {{ r.person ? 'Talk to' : 'Examine' }} {{ r.name }}
+        </button>
+      }
+      @if (case.ready()) {
+        <button type="button" class="enter" (click)="case.enterLabyrinth()">
+          💨 Ketch: “That’s enough keys. Into the Mystery Labyrinth.”
+        </button>
+      } @else if (!reach()) {
+        <p class="hint">
+          Look for things that glow, and talk to people. Keys {{ save.keys.length }}/{{ needed }}.
+        </p>
+      }
+    }
+    @if (save.phase === 'labyrinth' && case.step(); as st) {
+      @if (atDoor() || flat()) {
+        @switch (st.kind) {
+          @case ('duel') {
+            <button type="button" class="prompt" (click)="openDoor()">
+              🚪 Open the door: Reasoning Duel
+            </button>
+          }
+          @case ('riddle') {
+            <div class="riddle" role="group" aria-labelledby="riddle-q">
+              <p id="riddle-q">{{ st.question }}</p>
+              @for (o of st.options; track o) {
+                <button type="button" (click)="riddle(o)">{{ o }}</button>
+              }
+            </div>
+          }
+          @case ('deduction') {
+            <div class="deduce" role="group" aria-labelledby="deduce-q">
+              <p id="deduce-q">The final deduction: put what happened in order (first to last).</p>
+              <ol class="slots">
+                @for (i of picked(); track $index) {
+                  <li>{{ deduction[i] }}</li>
+                }
+              </ol>
+              <div class="panels">
+                @for (i of shuffled; track i) {
+                  @if (!picked().includes(i)) {
+                    <button type="button" (click)="pick(i)">{{ deduction[i] }}</button>
+                  }
+                }
+              </div>
+            </div>
+          }
+        }
+      } @else {
+        <p class="hint">Walk on to the next door ▲</p>
+      }
+    }
+    @if (save.phase === 'solved') {
+      <div class="closed">
+        <p>🕵️ Case closed. Tomas is home. The button is cold, for now.</p>
+        <button type="button" (click)="leave()">Back to the burgers</button>
+        <button type="button" (click)="case.reset()">Play the case again</button>
+      </div>
+    }
+  </div>
+
+  @if (case.message(); as m) {
+    <p class="toast" role="status">{{ m }}</p>
+  }
+  @if (case.found(); as k) {
+    <div class="found" role="status">
+      <span class="icon" aria-hidden="true">{{ keys[k]!.icon }}</span>
+      <b>Clue key: {{ keys[k]!.name }}</b>
+      <small>{{ keys[k]!.text }}</small>
+    </div>
+  }
+
+  @if (!flat()) {
+    <div class="pad" aria-hidden="true">
+      @for (d of ['up', 'left', 'down', 'right']; track d) {
+        <button
+          type="button"
+          tabindex="-1"
+          [class]="'pad-' + d"
+          (pointerdown)="hold(d, true)"
+          (pointerup)="hold(d, false)"
+          (pointerleave)="hold(d, false)"
+          (pointercancel)="hold(d, false)"
+        >
+          {{ d === 'up' ? '▲' : d === 'down' ? '▼' : d === 'left' ? '◀' : '▶' }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (panel() === 'keys') {
+    <div class="sheet" role="region" aria-label="Your clue keys">
+      <h3>Clue keys</h3>
+      @if (!save.keys.length) {
+        <p>None yet.</p>
+      }
+      <ul>
+        @for (k of save.keys; track k) {
+          <li>
+            {{ keys[k]!.icon }} <b>{{ keys[k]!.name }}</b>: {{ keys[k]!.text }}
+          </li>
+        }
+      </ul>
+      <button type="button" (click)="panel.set('none')">Close</button>
+    </div>
+  }
+  @if (panel() === 'places' && save.phase === 'investigate') {
+    <div class="sheet" role="region" aria-label="Places">
+      <h3>Places in Nightshift Ward</h3>
+      <ul>
+        @for (s of spots; track s.id) {
+          <li>
+            <button type="button" (click)="goTo(s)">
+              {{ s.icon }} {{ s.person ? 'Talk to' : 'Examine' }} {{ s.name }}
+              @if (save.seen.includes(s.id)) {
+                <small>(done)</small>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+      @if (!flat()) {
+        <button type="button" (click)="panel.set('none')">Close</button>
+      }
+    </div>
+  }
+</section>

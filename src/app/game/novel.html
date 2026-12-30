@@ -162,7 +162,9 @@
         </div>
       }
 
-      <button type="button" class="skip" (click)="skip()">Skip ▸▸</button>
+      @if (!c.noSkip || trialDone()) {
+        <button type="button" class="skip" (click)="skip()">Skip ▸▸</button>
+      }
     }
   </section>
 }

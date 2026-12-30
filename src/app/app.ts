@@ -8,6 +8,8 @@ import { GameLayer } from './game/game-layer';
 import { Scene } from './game/scene';
 import { WebglStage } from './webgl/webgl-stage';
 import { UiFade } from './ui-fade';
+import { Detective } from './case/detective';
+import { DetectiveView } from './case/detective-view';
 import { Novel } from './game/novel';
 import { Remix } from './remix/remix';
 import { Sound } from './effects/sound.service';
@@ -34,6 +36,7 @@ import { VisualizerBackground } from './visualizer/visualizer-background';
     GameLayer,
     Scene,
     WebglStage,
+    DetectiveView,
     Novel,
   ],
   templateUrl: './app.html',
@@ -41,6 +44,7 @@ import { VisualizerBackground } from './visualizer/visualizer-background';
 })
 export class App {
   protected readonly ui = inject(UiFade);
+  protected readonly detective = inject(Detective);
   protected readonly sound = inject(Sound);
   protected readonly ads = inject(AdBreaks);
   protected readonly hud = inject(Hud);

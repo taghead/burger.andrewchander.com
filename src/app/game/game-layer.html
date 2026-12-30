@@ -38,6 +38,19 @@
       {{ fmt(game.best() > game.score() ? game.best() : game.score()) }}
     </p>
     <p class="bucks"><span class="label">Bun Bucks</span> 💰 {{ fmt(game.bucks()) }}</p>
+    @if (game.quests().length) {
+      <ul class="quests" aria-label="Quests">
+        @for (q of game.quests(); track q.id) {
+          <li>
+            📜 {{ questText(q) }} <b>{{ fmt(q.progress) }}/{{ fmt(q.goal) }}</b>
+            <span class="qbar" aria-hidden="true">
+              <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+              <i [style.width.%]="(q.progress / q.goal) * 100"></i>
+            </span>
+          </li>
+        }
+      </ul>
+    }
     @if (remix.live()) {
       <p class="remix">
         🎛 Remix {{ (remix.level() * 100).toFixed(0) }}% · {{ remix.genreName() }} ·
@@ -191,6 +204,43 @@
           <p class="dup">duplicate · +{{ d.bucks }} Bun Bucks</p>
         } @else {
           <p class="dup">new card!</p>
+        }
+      </div>
+    }
+  }
+
+  <!-- The burger tower: a layer a press, toppling when the combo breaks -->
+  @if (game.playing()) {
+    <div class="tower" aria-hidden="true">
+      @for (k of towerLayers(); track k) {
+        <i [class]="'layer l' + (k % 4)"></i>
+      }
+      @if (towerLayers().length) {
+        <i class="layer bun"></i>
+      }
+    </div>
+    @if (game.toppled(); as t) {
+      @for (x of [t.id]; track x) {
+        <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+        <div class="tower toppling" aria-hidden="true" [style.--h]="t.height">
+          @for (k of range(t.height); track k) {
+            <i [class]="'layer l' + (k % 4)"></i>
+          }
+          <i class="layer bun"></i>
+        </div>
+      }
+    }
+    @if (game.combo() >= 6) {
+      <!-- eslint-disable-next-line @angular-eslint/template/no-inline-styles -->
+      <div class="combo-glow" aria-hidden="true" [style.opacity]="comboGlow()"></div>
+    }
+  }
+
+  @if (confettiOn(); as id) {
+    @for (x of [id]; track x) {
+      <div class="confetti" aria-hidden="true">
+        @for (k of range(36); track k) {
+          <i [class]="'c' + (k % 12)"></i>
         }
       </div>
     }
@@ -354,6 +404,21 @@
         </button>
       }
     }
+
+    <h3>Card packs</h3>
+    <ul class="items">
+      <li>
+        <div>
+          <b>🃏 Card pack</b>
+          <span class="effect"
+            >Three cards from the stages you've reached; the last is rare or better.</span
+          >
+        </div>
+        <button type="button" [disabled]="game.bucks() < game.packCost" (click)="game.buyPack()">
+          💰 {{ fmt(game.packCost) }}
+        </button>
+      </li>
+    </ul>
 
     <h3>Cards</h3>
     <p class="effect">

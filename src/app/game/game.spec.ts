@@ -10,14 +10,14 @@ describe('burger game rules', () => {
     expect(multiplier(6)).toBe(1.5);
     expect(multiplier(11)).toBe(2);
     expect(multiplier(999)).toBe(6);
-    expect(pointsFor(11, 1, false)).toBe(4);
-    expect(pointsFor(11, 1, true)).toBe(12);
+    expect(pointsFor(11, 1, false)).toBe(80); // 20× points
+    expect(pointsFor(11, 1, true)).toBe(240);
   });
 
   it('prices upgrades up as they level', () => {
     const spatula = UPGRADES[0]!;
-    expect(upgradeCost(spatula, 0)).toBe(25);
-    expect(upgradeCost(spatula, 1)).toBe(40);
+    expect(upgradeCost(spatula, 0)).toBe(250);
+    expect(upgradeCost(spatula, 1)).toBe(400);
     expect(comboWindow(2)).toBeGreaterThan(comboWindow(0));
     expect(goldenChance(99)).toBe(0.08);
   });
@@ -44,6 +44,7 @@ describe('burger game', () => {
   });
 
   it('scores presses, builds combos, and keeps the best run', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // no critical hits
     const g = game();
     g.toggle(); // off
     g.toggle(); // on again: straight to play
@@ -55,7 +56,7 @@ describe('burger game', () => {
     g.press(t + 5000); // too slow: the combo drops and the run counts
     expect(g.best()).toBe(run);
     expect(g.combo()).toBe(1);
-    expect(g.bucks()).toBe(run + 1);
+    expect(g.bucks()).toBe(run + 20);
   });
 
   it('changes the clip only now and then while spamming, and no ads', () => {
@@ -76,10 +77,10 @@ describe('burger game', () => {
     g.toggle();
     g.toggle();
     expect(g.buyUpgrade('spatula')).toBe(false);
-    for (let i = 0; i < 30; i++) g.press(200_000 + i * 5000); // 30 slow presses: 30 bucks
+    for (let i = 0; i < 30; i++) g.press(200_000 + i * 5000); // 30 slow presses: 600 bucks
     expect(g.buyUpgrade('spatula')).toBe(true);
     expect(g.levels().spatula).toBe(1);
-    expect(g.bucks()).toBe(5);
+    expect(g.bucks()).toBe(350);
     expect(g.useSkin('gold')).toBe(false);
     expect(g.useSkin('classic')).toBe(true);
   });
@@ -95,7 +96,7 @@ describe('burger game', () => {
     expect(g.powered('frenzy', 5000)).toBe(true);
     expect(g.powered('frenzy', 20000)).toBe(false);
     expect(g.catchGolden(1000, () => 0.99)).toBe('jackpot');
-    expect(g.bucks()).toBe(50);
+    expect(g.bucks()).toBe(1000);
   });
 
   it('can be switched off: presses just change clips', () => {

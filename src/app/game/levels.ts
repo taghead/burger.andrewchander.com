@@ -67,7 +67,7 @@ const HANDMADE: Omit<
     n: 2,
     name: 'The Drive Home',
     pov: 'POV: driving home at night, mountain pass, no brakes',
-    unlockAt: 60,
+    unlockAt: 600,
     tagline: 'Eurobeat intensifies. Drift through every corner.',
     ref: {
       work: 'Initial D and OutRun',
@@ -79,7 +79,7 @@ const HANDMADE: Omit<
     n: 3,
     name: 'The Desk at 3 a.m.',
     pov: 'POV: one more video before bed (it’s 3 a.m.)',
-    unlockAt: 150,
+    unlockAt: 1500,
     tagline: 'Present day. Present burger. Let’s all love burgers.',
     ref: {
       work: 'Serial Experiments Lain',
@@ -91,7 +91,7 @@ const HANDMADE: Omit<
     n: 4,
     name: 'The Dungeon',
     pov: 'POV: a gate opened under the drive-thru',
-    unlockAt: 280,
+    unlockAt: 2800,
     tagline: '[A gate has opened] Rank: E. Monster: burger.',
     ref: {
       work: 'Tower Dungeon, Dungeon Odyssey and gate-and-hunter manhwa',
@@ -103,7 +103,7 @@ const HANDMADE: Omit<
     n: 5,
     name: 'The Cockpit',
     pov: 'POV: you finally got in the burger',
-    unlockAt: 450,
+    unlockAt: 4500,
     tagline: 'Sync ratio rising. You mustn’t run away (from lunch).',
     ref: {
       work: 'Neon Genesis Evangelion',
@@ -178,7 +178,7 @@ const POV: Record<SceneId, (place: string) => string> = {
 /** Points to clear stage n (n ≥ 6) once you've reached it: a few seconds of spamming. */
 export function stageLength(n: number): number {
   // grows a little, then stays short (there's always a next thing within seconds)
-  return Math.min(220, 40 + Math.floor(1.5 * (n - 6)));
+  return Math.min(220, 40 + Math.floor(1.5 * (n - 6))) * 10;
 }
 
 const HANDMADE_STYLE: Record<SceneId, { art: Art; genre: Genre }> = {

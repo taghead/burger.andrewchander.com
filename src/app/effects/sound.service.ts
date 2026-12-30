@@ -206,12 +206,43 @@ export class Sound {
       | 'creep'
       | 'static'
       | 'alarm'
-      | 'rewind',
+      | 'rewind'
+      | 'cash'
+      | 'fanfare'
+      | 'crit'
+      | 'topple',
   ): Promise<void> {
     const ctx = await this.context();
     if (!ctx || !this.master) return;
     const now = ctx.currentTime;
+    /** A quick run of notes (rewards). */
+    const notes = (fs: number[], gap: number, type: OscillatorType, peak: number, len: number) =>
+      fs.forEach((f, i) => {
+        const o = ctx.createOscillator();
+        o.type = type;
+        o.frequency.value = f;
+        const g = ctx.createGain();
+        const t = now + i * gap;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(g).connect(this.master!);
+        o.start(t);
+        o.stop(t + len + 0.05);
+      });
     switch (name) {
+      case 'cash':
+        notes([1568, 2093], 0.07, 'square', 0.06, 0.25);
+        return;
+      case 'fanfare':
+        notes([523, 659, 784, 1047, 1319], 0.08, 'sawtooth', 0.05, 0.5);
+        return;
+      case 'crit':
+        notes([1760, 2637], 0.03, 'triangle', 0.08, 0.12);
+        return;
+      case 'topple':
+        notes([440, 370, 311, 262, 220], 0.06, 'triangle', 0.08, 0.2);
+        return;
       case 'boom': {
         const n = this.noise(ctx, 1.2);
         const lp = ctx.createBiquadFilter();

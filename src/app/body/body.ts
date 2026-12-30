@@ -19,6 +19,7 @@ import { Hud } from '../hud/hud';
 import { Game } from '../game/game';
 import { Remix } from '../remix/remix';
 import { VideoMix } from './video-mix';
+import { Detective } from '../case/detective';
 import { AD_REFS, logReference } from '../references';
 import { ShuffleBag } from '../shuffle-bag';
 import { embedUrl } from '../videos';
@@ -46,7 +47,7 @@ interface PileWindow {
   host: {
     '(document:keydown)': 'onKeyDown($event)',
     '(document:keyup)': 'onKeyUp($event)',
-    '(window:blur)': 'stopHold()',
+    '(window:blur)': 'holdEnd()',
   },
 })
 export class Body {
@@ -61,6 +62,7 @@ export class Body {
   private readonly remix = inject(Remix);
   /** Video volume, cutscene mute and mood-based speed for every player. */
   protected readonly mix = inject(VideoMix);
+  private readonly detective = inject(Detective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Clips popped out by pile-up, oldest first. */
@@ -156,7 +158,7 @@ export class Body {
   }
 
   private storyOpen(): boolean {
-    return this.game.chapter() !== null || this.game.stage() === 'story';
+    return this.game.chapter() !== null || this.game.stage() === 'story' || this.detective.active();
   }
 
   protected onKeyDown(e: KeyboardEvent): void {
@@ -174,6 +176,42 @@ export class Body {
 
   protected onKeyUp(e: KeyboardEvent): void {
     if (e.code === 'Space') this.stopHold();
+  }
+
+  /** The pointer already pressed: skip the click that follows it. */
+  private pointerPressed = false;
+  private pointerDelay: ReturnType<typeof setTimeout> | null = null;
+
+  /** Press and hold the button (mouse, pen or finger): one press, then repeats after 0.3 s. */
+  protected holdStart(e: PointerEvent): void {
+    if (e.button !== 0) return;
+    this.pointerPressed = true;
+    this.consumeAnother();
+    if (this.pointerDelay) clearTimeout(this.pointerDelay);
+    this.pointerDelay = setTimeout(() => {
+      this.pointerDelay = null;
+      if (this.holdTimer || this.storyOpen()) return;
+      this.holding.set(true);
+      this.holdTimer = setInterval(() => {
+        if (this.storyOpen()) return this.stopHold();
+        this.consumeAnother();
+      }, 85);
+    }, 300);
+  }
+
+  protected holdEnd(): void {
+    if (this.pointerDelay) clearTimeout(this.pointerDelay);
+    this.pointerDelay = null;
+    this.stopHold();
+  }
+
+  /** A click without a pointer press first (Enter on the focused button) still presses. */
+  protected clickConsume(): void {
+    if (this.pointerPressed) {
+      this.pointerPressed = false;
+      return;
+    }
+    this.consumeAnother();
   }
 
   protected stopHold(): void {

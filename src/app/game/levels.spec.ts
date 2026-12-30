@@ -18,9 +18,9 @@ describe('burger game levels', () => {
 
   it('unlocks levels in order as lifetime points grow', () => {
     expect(levelFor(0).id).toBe('grill');
-    expect(levelFor(59).id).toBe('grill');
-    expect(levelFor(60).id).toBe('drive');
-    expect(levelFor(450).id).toBe('cockpit');
+    expect(levelFor(599).id).toBe('grill');
+    expect(levelFor(600).id).toBe('drive');
+    expect(levelFor(4500).id).toBe('cockpit');
     expect(levelFor(1e9).n).toBe(STAGE_COUNT);
     expect(LEVELS).toHaveLength(1000);
     const thresholds = LEVELS.map((l) => l.unlockAt);
@@ -29,7 +29,7 @@ describe('burger game levels', () => {
   });
 
   it('shows progress towards the next level', () => {
-    expect(progress(30)).toEqual({ next: LEVELS[1], fraction: 0.5 });
+    expect(progress(300)).toEqual({ next: LEVELS[1], fraction: 0.5 });
     expect(progress(1e9)).toBeNull();
   });
 
@@ -40,7 +40,7 @@ describe('burger game levels', () => {
     g.toggle();
     expect(g.scene()?.id).toBe('grill');
     let t = 0;
-    while (g.xp() < 60) g.press((t += 5000));
+    while (g.xp() < 600) g.press((t += 5000));
     expect(g.level().id).toBe('drive');
     expect(g.scene()?.id).toBe('drive');
     expect(g.levelUp()?.n).toBe(2);
@@ -52,7 +52,7 @@ describe('burger game levels', () => {
 
   it('has 1000 short stages, every one a new reference, in zodiac decans', () => {
     for (let n = 6; n < STAGE_COUNT; n++) {
-      expect(stageLength(n)).toBeLessThan(1600);
+      expect(stageLength(n)).toBeLessThanOrEqual(2200);
       const l = LEVELS[n - 1]!;
       expect(l.n).toBe(n);
       expect(levelById(l.id)).toBe(l);

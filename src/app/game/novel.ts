@@ -196,7 +196,9 @@ export class Novel {
   }
 
   protected skip(): void {
-    if (!this.game.chapter() || this.asking()) return;
+    const c = this.game.chapter();
+    if (!c || this.asking()) return;
+    if (c.noSkip && c.trial && !this.trialDone()) return;
     this.stopTyping();
     this.game.finishChapter();
   }

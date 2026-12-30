@@ -108,10 +108,10 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export const RARITY_ORDER: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 /** Bun Bucks for a duplicate. */
 export const RARITY_VALUE: Record<Rarity, number> = {
-  common: 25,
-  rare: 75,
-  epic: 200,
-  legendary: 666,
+  common: 500,
+  rare: 1500,
+  epic: 4000,
+  legendary: 13320,
 };
 
 /** A card's rarity. `boost` 1 = events (no commons), 2 = bosses (epic or better). */

@@ -19,6 +19,7 @@ import { ART_NAMES, GENRE_NAMES } from './art';
 import { VideoMix } from '../body/video-mix';
 import { Sound } from '../effects/sound.service';
 import { RARITY_ORDER } from './events';
+import { questText } from './quests';
 
 /**
  * The burger game on screen: the score panel, the shop, golden burgers, news
@@ -71,6 +72,17 @@ export class GameLayer {
           a.work.localeCompare(b.work),
       ),
   );
+  protected readonly questText = questText;
+  protected range(n: number): number[] {
+    return Array.from({ length: n }, (_, k) => k);
+  }
+  /** One layer a press while the combo lasts (up to 60). */
+  protected readonly towerLayers = computed(() => this.range(Math.min(60, this.game.combo())));
+  protected readonly comboGlow = computed(() =>
+    Math.min(0.85, (multiplier(this.game.combo()) - 1) / 6),
+  );
+  /** A confetti burst on screen (its id), for 1.6 s. */
+  protected readonly confettiOn = signal(0);
   protected readonly shinyCount = computed(() => this.cardList().filter((c) => c.shiny).length);
   protected readonly zodiac = zodiac;
   protected readonly artNames = ART_NAMES;
@@ -94,6 +106,27 @@ export class GameLayer {
   private storyTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    // Confetti, and the reward sounds.
+    let confettiTimer: ReturnType<typeof setTimeout> | undefined;
+    effect(() => {
+      const n = this.game.confetti();
+      if (!n) return;
+      this.confettiOn.set(n);
+      void this.sound.effect('fanfare');
+      clearTimeout(confettiTimer);
+      confettiTimer = setTimeout(() => this.confettiOn.set(0), 1600);
+    });
+    effect(() => {
+      const d = this.game.cardDrop();
+      if (d)
+        void this.sound.effect(d.rarity === 'common' || d.rarity === 'rare' ? 'chime' : 'cash');
+    });
+    effect(() => {
+      if (this.game.crit()) void this.sound.effect('crit');
+    });
+    effect(() => {
+      if (this.game.toppled()) void this.sound.effect('topple');
+    });
     // Critical hits shake the player a little.
     effect(() => {
       if (!this.game.crit()) return;

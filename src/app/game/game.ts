@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, effect, signal, untracked } from '@angular/core';
 import {
   POWERUPS,
   PowerUp,
@@ -10,6 +10,9 @@ import {
   comboWindow,
   goldenChance,
   jackpot,
+  POINT_SCALE,
+  PRICE_SCALE,
+  fmt,
   pointsFor,
   upgradeCost,
 } from './rules';
@@ -37,6 +40,7 @@ import {
   stageEvent,
 } from './events';
 import { GROOVES, grooveBpm } from '../remix/grooves';
+import { PACK_COST, PACK_SIZE, Quest, QuestKind, newQuest, questReward, questText } from './quests';
 
 const KEY = 'burger.game.v1';
 /** While spamming, the clip changes at most this often (YouTube players are heavy). */
@@ -62,8 +66,14 @@ interface Saved {
   chapters: string[];
   /** The dark turn: not asked yet, opted in, or kept light. */
   horror: 'ask' | 'on' | 'off';
+  /** Save format (2: the 20× points economy). */
+  v?: number;
   /** Reference cards collected, by work. */
   cards: Record<string, Card>;
+  quests: Quest[];
+  questSeq: number;
+  /** The tallest burger tower. */
+  towerBest: number;
 }
 
 export interface Card {
@@ -85,7 +95,11 @@ export interface CardDrop {
 }
 
 const FRESH: Saved = {
+  v: 2,
   cards: {},
+  quests: [],
+  questSeq: 0,
+  towerBest: 0,
   stage: 'intro1',
   best: 0,
   bucks: 0,
@@ -103,6 +117,13 @@ function load(): Saved {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
     if (!raw || typeof raw !== 'object') return structuredClone(FRESH);
+    // Older saves: scale lifetime points and Bun Bucks to the 20× economy (stages ×10).
+    if (!raw.v) {
+      raw.xp = (raw.xp ?? 0) * PRICE_SCALE;
+      raw.bucks = (raw.bucks ?? 0) * PRICE_SCALE;
+      raw.best = (raw.best ?? 0) * POINT_SCALE;
+    }
+    raw.v = 2;
     return {
       ...structuredClone(FRESH),
       ...raw,
@@ -110,6 +131,7 @@ function load(): Saved {
       skins: Array.isArray(raw.skins) ? raw.skins : ['classic'],
       chapters: Array.isArray(raw.chapters) ? raw.chapters : [],
       cards: raw.cards && typeof raw.cards === 'object' ? raw.cards : {},
+      quests: Array.isArray(raw.quests) ? raw.quests : [],
     };
   } catch {
     return structuredClone(FRESH);
@@ -219,6 +241,12 @@ export class Game {
   /** The last critical hit (for the shake). */
   readonly crit = signal(0);
   readonly cards = computed(() => this.saved().cards);
+  readonly quests = computed(() => this.saved().quests);
+  readonly towerBest = computed(() => this.saved().towerBest);
+  /** The burger tower that toppled (for its fall). */
+  readonly toppled = signal<{ id: number; height: number } | null>(null);
+  /** Confetti bursts (boss beaten, legendary card, quest done, case closed). */
+  readonly confetti = signal(0);
   private lastEventEnd = 0;
   private dropId = 0;
   /** "+12" pop-ups by the button. */
@@ -233,10 +261,15 @@ export class Game {
   private newsTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    // Three quests whenever the game is on.
+    effect(() => {
+      if (this.playing()) untracked(() => this.fillQuests());
+    });
     // Grill Assistants earn while you watch.
     setInterval(() => {
       const grill = this.levels().grill;
-      if (this.playing() && grill > 0) this.update((s) => ({ ...s, bucks: s.bucks + grill }));
+      if (this.playing() && grill > 0)
+        this.update((s) => ({ ...s, bucks: s.bucks + grill * POINT_SCALE }));
     }, 1000);
   }
 
@@ -307,8 +340,15 @@ export class Game {
       (now < this.feverUntil() ? 2 : 1) *
       (ch?.kind === 'double' && !ch.result ? 2 : 1) *
       (isCrit ? CRIT_MULT : 1);
-    const points = pointsFor(combo, levels.spatula, this.powered('frenzy', now)) * boost;
-    if (isCrit) this.crit.set(now);
+    const points = Math.round(
+      pointsFor(combo, levels.spatula, this.powered('frenzy', now)) * boost,
+    );
+    if (isCrit) {
+      this.crit.set(now);
+      this.quest('crits');
+    }
+    this.quest('presses');
+    this.quest('combo', combo, true);
     if (ch && !ch.result) this.challengePress(ch, now, isCrit);
     this.score.update((v) => v + points);
     const before = this.level();
@@ -321,7 +361,7 @@ export class Game {
     this.pressTick.update((n) => n + 1);
     const after = this.level();
     if (after.n > before.n) this.reachLevel(after, before.n);
-    this.pop(isCrit ? `CRIT +${points}!` : `+${points}`);
+    this.pop(isCrit ? `CRIT +${fmt(points)}!` : `+${fmt(points)}`);
     if (!this.golden() && Math.random() < goldenChance(levels.magnet)) this.spawnGolden();
 
     const changeClip = now - this.lastChange >= CLIP_COOLDOWN_MS;
@@ -335,6 +375,7 @@ export class Game {
 
   private startFever(now: number): void {
     this.feverUntil.set(now + FEVER_MS);
+    this.quest('fever');
     setTimeout(() => {
       if (Date.now() >= this.feverUntil()) this.feverUntil.set(0);
     }, FEVER_MS + 50);
@@ -385,14 +426,19 @@ export class Game {
     this.lastEventEnd = Date.now();
     if (result === 'won' && c.goal > 0) {
       const bucks = Math.round(
-        (c.kind === 'boss' ? 150 : 40) + c.n * (c.kind === 'boss' ? 1.5 : 0.4),
+        ((c.kind === 'boss' ? 150 : 40) + c.n * (c.kind === 'boss' ? 1.5 : 0.4)) * POINT_SCALE,
       );
       this.update((s) => ({ ...s, bucks: s.bucks + bucks }));
       this.flash(
         c.kind === 'boss'
-          ? `💥 Boss beaten! +${bucks} Bun Bucks`
-          : `✅ ${c.title} cleared! +${bucks} Bun Bucks`,
+          ? `💥 Boss beaten! +${fmt(bucks)} Bun Bucks`
+          : `✅ ${c.title} cleared! +${fmt(bucks)} Bun Bucks`,
       );
+      this.quest('events');
+      if (c.kind === 'boss') {
+        this.quest('bosses');
+        this.confetti.update((n) => n + 1);
+      }
       this.dropCard(levelFor(this.saved().xp), c.kind === 'boss' ? 2 : 1);
     } else if (result === 'lost') {
       this.flash(
@@ -414,7 +460,7 @@ export class Game {
     void i;
     switch (prize) {
       case 'bucks': {
-        const b = 100 + level.n;
+        const b = (100 + level.n) * POINT_SCALE;
         this.update((s) => ({ ...s, bucks: s.bucks + b }));
         this.flash(`🎁 ${b} Bun Bucks!`);
         break;
@@ -434,6 +480,7 @@ export class Game {
         this.flash('🎁 …a single pickle. 🥒');
     }
     this.challenge.set({ ...c, progress: 1, result: 'won' });
+    this.quest('events');
     this.lastEventEnd = Date.now();
     setTimeout(() => this.challenge.update((x) => (x?.startedAt === c.startedAt ? null : x)), 1200);
   }
@@ -469,13 +516,81 @@ export class Game {
       bucks,
     };
     this.cardDrop.set(drop);
+    this.quest('cards');
+    if (rarity === 'legendary' || shiny) this.confetti.update((n) => n + 1);
     setTimeout(() => this.cardDrop.update((d) => (d?.id === drop.id ? null : d)), 2600);
     logReference(`Card: ${work} (${shiny ? 'shiny ' : ''}${rarity})`, level.ref.note, level.ref);
     return drop;
   }
 
+  // ---------- quests and card packs ----------
+
+  /** Count towards quests of this kind (or set the best value, for combos). */
+  private quest(kind: QuestKind, amount = 1, best = false): void {
+    const qs = this.saved().quests;
+    if (!qs.some((q) => q.kind === kind)) return;
+    const done: Quest[] = [];
+    const next = qs.map((q) => {
+      if (q.kind !== kind) return q;
+      const progress = best ? Math.max(q.progress, amount) : q.progress + amount;
+      const u = { ...q, progress: Math.min(q.goal, progress) };
+      if (u.progress >= q.goal) done.push(u);
+      return u;
+    });
+    this.update((s) => ({ ...s, quests: next.filter((q) => q.progress < q.goal) }));
+    for (const q of done) {
+      const bucks = questReward(q, this.level().n);
+      this.update((s) => ({ ...s, bucks: s.bucks + bucks }));
+      this.flash(`📜 Quest done: ${questText(q)}! +${fmt(bucks)} Bun Bucks`);
+      this.confetti.update((n) => n + 1);
+      if (Math.random() < 0.3) setTimeout(() => this.dropCard(this.level(), 1), 900);
+    }
+    if (done.length) this.fillQuests();
+  }
+
+  /** Keep three quests on the go. */
+  fillQuests(random = Math.random): void {
+    if (!this.playing()) return;
+    const s = this.saved();
+    if (s.quests.length >= 3) return;
+    const quests = [...s.quests];
+    let seq = s.questSeq;
+    while (quests.length < 3)
+      quests.push(
+        newQuest(
+          ++seq,
+          this.level().n,
+          quests.map((q) => q.kind),
+          random,
+        ),
+      );
+    this.update((x) => ({ ...x, quests, questSeq: seq }));
+  }
+
+  readonly packCost = PACK_COST;
+
+  /** Buy a card pack: three cards, flipping in one after another. */
+  buyPack(): boolean {
+    if (this.bucks() < PACK_COST) return false;
+    this.update((s) => ({ ...s, bucks: s.bucks - PACK_COST }));
+    const top = this.level().n;
+    for (let k = 0; k < PACK_SIZE; k++)
+      setTimeout(() => {
+        const n = 6 + Math.floor(Math.random() * Math.max(1, top - 5));
+        this.dropCard(LEVELS[Math.min(LEVELS.length, n) - 1]!, k === PACK_SIZE - 1 ? 1 : 0);
+      }, k * 1100);
+    return true;
+  }
+
   /** The combo dropped: the run's score may be a new best. */
   private endRun(): void {
+    const combo = this.combo();
+    if (combo >= 10) {
+      // the burger tower topples
+      this.toppled.set({ id: Date.now(), height: Math.min(60, combo) });
+      if (combo > this.saved().towerBest) this.update((s) => ({ ...s, towerBest: combo }));
+      setTimeout(() => this.toppled.set(null), 1200);
+    }
     const run = this.score();
     if (run > this.best()) {
       this.update((s) => ({ ...s, best: run }));
@@ -494,6 +609,7 @@ export class Game {
     // The story moves on after the banner (a chapter on any stage passed on the way).
     for (let n = from + 1; n <= level.n; n++) this.queueChapter(chapterForLevel(n), ms + 200);
     if (level.n > from) {
+      this.quest('stages', level.n - from);
       this.moments.push(...crewMoments(from, level.n, this.horror() === 'on'));
       this.showMoment();
       setTimeout(() => this.maybeEvent(level, Date.now()), ms + 300);
@@ -592,6 +708,7 @@ export class Game {
   /** The golden burger was caught: a random power-up. */
   catchGolden(now = Date.now(), random = Math.random): PowerUp {
     this.golden.set(null);
+    this.quest('golden');
     const kinds: PowerUp[] = ['frenzy', 'sauce-rush', 'jackpot'];
     const kind = kinds[Math.floor(random() * kinds.length)] ?? 'frenzy';
     const p = POWERUPS[kind];

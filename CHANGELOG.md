@@ -12,6 +12,31 @@ authored as "Claude". The idea, the look and the original code are human-made.
 
 ## 2.5.0 — 2026-12-28 (AI-assisted)
 
+**After stage 1000: a 3D detective game**
+- When the button game ends (the last chapter, stage 1000), the story carries on as a 3D
+  detective game, "The Case of the Endless Shift", in the spirit of RAIN CODE's loop
+  (original story and characters): walk a rain-soaked neon street in first person (WASD
+  or arrows, drag to look, touch buttons), examine what glows and question Mira, Buddy and
+  the Manager to collect clue keys, then follow Ketch into the Mystery Labyrinth: red
+  rain, a corridor of doors, Reasoning Duels (strike the lie with the right key), riddles
+  that cost stamina when wrong, and a final deduction putting the case in order.
+- Raw WebGL2 (wet road reflections, fog, rain, billboards). Without WebGL, or by keyboard
+  and screen reader, a list of places plays the same case. Progress is saved; reopen it
+  from the side menu. Videos are muted while it's open.
+- No rebirth or new-game-plus: the button game simply carries on.
+
+**Hold to spam, 20× points, and a lot more**
+- Press and hold the Consume button (mouse, pen or finger) to spam it; a tap is one press.
+- Every press is worth 20× (big numbers: K, M, B, T); stages and prices scale by 10×, so
+  progress is twice as quick. Older saves are converted automatically.
+- Burger tower: a layer stacks beside the button with every press of a combo, and topples
+  when it breaks (your tallest is remembered).
+- Quests: three at a time (presses, combos, bosses, events, cards, golden burgers, crits,
+  FEVER, stages), each paying Bun Bucks and sometimes a card.
+- Card packs in the shop (three cards, the last rare or better).
+- Confetti and reward sounds, a combo glow around the screen, and friend cards moved to
+  the top right (they no longer cover the Shop button).
+
 **More to do past stage 300**
 - Stage events on most stages: a boss every 33rd stage (health bar, timer, big payout),
   rush and rhythm challenges, golden rain, double points and mystery boxes.
